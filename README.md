@@ -2,6 +2,8 @@
 
 Headless frontend for **OK Parking**, built with **Next.js 15 (App Router)**, **React 19**, **Tailwind CSS v4**, **shadcn/ui**, and **Three.js / React Three Fiber**, connected to a WordPress backend via **WPGraphQL** and **WP REST API**.
 
+![Next.js](https://img.shields.io/badge/Next.js-15%20App%20Router-000000?logo=nextdotjs&logoColor=white) ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=0F172A) ![TypeScript](https://img.shields.io/badge/TypeScript-5.8+-3178C6?logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?logo=tailwindcss&logoColor=white) ![Three.js](https://img.shields.io/badge/Three.js-R3F%20%2B%20drei-000000?logo=threedotjs&logoColor=white) ![WPGraphQL](https://img.shields.io/badge/WPGraphQL-GraphQL-E10098?logo=graphql&logoColor=white) ![WordPress](https://img.shields.io/badge/WordPress-Headless%20CMS-21759B?logo=wordpress&logoColor=white)
+
 ## Architecture & Booking Flowchart
 
 ![OK Parking Architecture & Booking Flowchart](./docs/architecture-flowchart.png)
