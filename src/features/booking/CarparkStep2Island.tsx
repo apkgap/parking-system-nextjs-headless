@@ -89,9 +89,7 @@ export default function CarparkStep2Island({
 	const [sheetCarIndex, setSheetCarIndex] = useState<number | null>(null);
 	const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null);
 	const [isMobile, setIsMobile] = useState(getIsMobileViewport);
-	const [displayMode, setDisplayMode] = useState<'map' | 'list' | '3d'>(() =>
-		getIsMobileViewport() ? 'list' : 'map'
-	);
+	const [displayMode, setDisplayMode] = useState<'map' | 'list' | '3d'>('3d');
 	const [checking, setChecking] = useState(true);
 	const [hasChecked, setHasChecked] = useState(false);
 	const [loadError, setLoadError] = useState<string | null>(null);
@@ -495,6 +493,16 @@ export default function CarparkStep2Island({
 							aria-label="มุมมองช่องจอด"
 						>
 							<button
+								id="okp-step2-view-3d"
+								className="okp-step2__view-btn"
+								type="button"
+								aria-pressed={displayMode === '3d'}
+								onClick={() => setDisplayMode('3d')}
+							>
+								<Box size={17} aria-hidden="true" />
+								3D
+							</button>
+							<button
 								id="okp-step2-view-map"
 								className="okp-step2__view-btn"
 								type="button"
@@ -513,16 +521,6 @@ export default function CarparkStep2Island({
 							>
 								<List size={17} aria-hidden="true" />
 								รายการ
-							</button>
-							<button
-								id="okp-step2-view-3d"
-								className="okp-step2__view-btn"
-								type="button"
-								aria-pressed={displayMode === '3d'}
-								onClick={() => setDisplayMode('3d')}
-							>
-								<Box size={17} aria-hidden="true" />
-								3D
 							</button>
 						</div>
 					</div>
