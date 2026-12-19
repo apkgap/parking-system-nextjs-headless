@@ -1,25 +1,116 @@
-# parking-system-nextjs-headless
+# OK Parking — Next.js Frontend (`parking-system-nextjs-headless`)
 
-Headless frontend for **OK Parking**, built with **Next.js 15 (App Router)**, **React 19**, **Tailwind CSS v4**, and **shadcn/ui**, connected to a WordPress backend via **WPGraphQL** and **WP REST API**.
+Headless frontend for **OK Parking**, built with **Next.js 15 (App Router)**, **React 19**, **Tailwind CSS v4**, **shadcn/ui**, and **Three.js / React Three Fiber**, connected to a WordPress backend via **WPGraphQL** and **WP REST API**.
+
+## Architecture & Booking Flowchart
+
+![OK Parking Architecture & Booking Flowchart](./docs/architecture-flowchart.png)
+
+---
 
 ## Tech Stack
 
-- **Framework**: Next.js 15 App Router (`next ^15.2.0`)
-- **UI**: React 19, Tailwind CSS v4, Radix UI / shadcn/ui, Lucide React
-- **Data**: WPGraphQL (`graphql-request`) & WordPress REST API (`/wp-json/custom/v1/*`)
+| Layer | Technology | Version / Notes |
+| --- | --- | --- |
+| **Framework** | Next.js (`next`) | `^15.2.0` — App Router, Server Components & CSR navigation (`useRouter`) |
+| **Interactive UI** | React (`react`, `react-dom`) | `^19.0.0` — Client Components (`'use client'`) |
+| **3D Parking Map** | Three.js + React Three Fiber + drei (`three`, `@react-three/fiber`, `@react-three/drei`) | `^0.187.0` / `^9.8.2` / `^10.7.9` — Dynamic (`ssr: false`) 3D lot, InstancedMesh & `GLTFExporter` (`.glb`) |
+| **Styling & Design System** | Tailwind CSS v4 (`tailwindcss`, `@tailwindcss/postcss`) | `^4.1.0` — Figma tokens (`px` scale starting at `16px`) in `src/app/globals.css` |
+| **Component Primitives** | shadcn/ui + Radix UI (`radix-ui`, `class-variance-authority`, `clsx`, `tailwind-merge`, `tw-animate-css`) | Accessible UI primitives (`src/components/ui/`) |
+| **Icons** | Lucide React (`lucide-react`) | `^1.94.0` |
+| **GraphQL Client** | `graphql` + `graphql-request` | `^16.10.0` / `^7.1.2` — Queries WordPress `okpPageMeta` & catalog CPTs |
+| **WordPress REST API** | Custom endpoints (`/wp-json/custom/v1/*`) | `parking_space`, `parking_availability`, `parking_price`, `validate_coupon`, `parking_booking`, `carrent_booking`, `auth/*` |
+| **Language** | TypeScript (`typescript`) | `^5.8.0` |
+| **Backend CMS** | WordPress (`parking-system`) + WPGraphQL | `mu-plugins/okpark-page-meta.php` & `mu-plugins/fluffy-graphql.php` |
+
+---
+
+## Project Structure
+
+```text
+frontend-next/
+├── docs/
+│   └── architecture-flowchart.png   # Booking & route flowchart
+├── public/
+│   ├── favicon.svg                  # Brand favicon
+│   └── images/                      # Static image assets
+├── src/
+│   ├── app/                         # Next.js App Router (14 routes + layout.tsx + globals.css)
+│   ├── components/
+│   │   ├── parking-3d/              # Dynamic 3D interactive parking map & Export .glb
+│   │   ├── ui/                      # shadcn/ui primitives
+│   │   ├── AuthSplitShell.tsx       # Shared split-screen auth layout
+│   │   ├── BookingSummaryCard.tsx   # Shared booking summary sidebar
+│   │   ├── CarparkWizardNav.tsx     # Step navigation bar for carpark flow
+│   │   ├── HomeHeroIsland.tsx       # Interactive service-switch hero (Home)
+│   │   ├── MobileNavSheet.tsx       # Responsive mobile navigation drawer
+│   │   └── ThemeToggleButton.tsx    # Dark / Light mode toggle
+│   ├── features/
+│   │   ├── auth/                    # Login, Register, Forgot Password, Profile islands
+│   │   └── booking/                 # Carpark Step 1–4, Carrent, Checkout, Thank-You islands
+│   ├── graphql/
+│   │   └── catalog.ts               # WPGraphQL queries & OkpPageMeta types
+│   └── lib/
+│       ├── graphql/client.ts        # GraphQL client setup
+│       ├── wp/api.ts                # WordPress REST API helpers
+│       ├── wp/config.ts             # WordPress environment config
+│       └── utils.ts                 # Classname & UI utilities
+├── .env.example                     # WordPress GraphQL & REST URLs
+├── next.config.ts                   # Next.js config (`outputFileTracingRoot`)
+├── postcss.config.mjs               # Tailwind v4 PostCSS config
+└── package.json
+```
+
+---
+
+## Pages & Routes (14 Pages)
+
+| # | Route | File | Description |
+| --- | --- | --- | --- |
+| 01 | `/` | `src/app/page.tsx` | Home page with service switch tabs |
+| 02 | `/carpark` | `src/app/carpark/page.tsx` | Carpark booking — Location & dates |
+| 03 | `/carpark/spaces` | `src/app/carpark/spaces/page.tsx` | Carpark booking — Map / List / **3D** space selection & Export `.glb` |
+| 04 | `/carpark/customer` | `src/app/carpark/customer/page.tsx` | Carpark booking — Driver info & add-ons |
+| 05 | `/carpark/review` | `src/app/carpark/review/page.tsx` | Carpark booking — Live price, coupon & confirm |
+| 06 | `/carrent` | `src/app/carrent/page.tsx` | Car rental — Search & dates |
+| 07 | `/carrent/results` | `src/app/carrent/results/page.tsx` | Car rental — Filtered packages |
+| 08 | `/carrent/booking` | `src/app/carrent/booking/page.tsx` | Car rental — Travel details & booking |
+| 09 | `/checkout` | `src/app/checkout/page.tsx` | Checkout & payment |
+| 10 | `/thank-you` | `src/app/thank-you/page.tsx` | Booking confirmation & QR code |
+| 11 | `/login` | `src/app/login/page.tsx` | Member login |
+| 12 | `/register` | `src/app/register/page.tsx` | Member registration |
+| 13 | `/forgot-password` | `src/app/forgot-password/page.tsx` | Password recovery |
+| 14 | `/profile` | `src/app/profile/page.tsx` | Member profile, bookings & saved plates |
+
+---
 
 ## Getting Started
 
-1. Copy `.env.example` to `.env.local` and configure your WordPress URLs:
-   ```env
-   WP_GRAPHQL_URL=http://parking-system.local/graphql
-   WP_BASE_URL=http://parking-system.local
-   NEXT_PUBLIC_WP_GRAPHQL_URL=http://parking-system.local/graphql
-   NEXT_PUBLIC_WP_BASE_URL=http://parking-system.local
-   ```
-2. Install dependencies and start the dev server:
-   ```bash
-   npm install
-   npm run dev
-   ```
-   Open `http://localhost:3000`.
+### 1. Environment Variables
+
+Copy `.env.example` to `.env.local` and point to your WordPress instance:
+
+```env
+WP_GRAPHQL_URL=http://parking-system.local/graphql
+WP_BASE_URL=http://parking-system.local
+NEXT_PUBLIC_WP_GRAPHQL_URL=http://parking-system.local/graphql
+NEXT_PUBLIC_WP_BASE_URL=http://parking-system.local
+```
+
+### 2. Install & Run
+
+```bash
+npm install
+npm run dev
+```
+
+The dev server starts at `http://localhost:3000/`.
+
+### 3. Available Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start Next.js dev server on port `3000` |
+| `npm run build` | Build production app |
+| `npm run start` | Start production server on port `3000` |
+| `npm run lint` | Run ESLint |
