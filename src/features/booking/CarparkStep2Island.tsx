@@ -810,7 +810,9 @@ export default function CarparkStep2Island({
 											</button>
 										</h3>
 										<div id={panelId} className="okp-step2__car-details" hidden={!isExpanded}>
-											<p className="okp-step2__car-type">{session.vehicleTypeTitle}</p>
+											<p id={`okp-step2-car-type-${car.carIndex}`} className="okp-step2__car-type">
+												ประเภท: {car.assignedVehicleTypeTitle || session.vehicleTypeTitle}
+											</p>
 											{car.space ? (
 												<>
 													{isMobile ? (
@@ -897,9 +899,14 @@ export default function CarparkStep2Island({
 					onClose={() => setSheetCarIndex(null)}
 				>
 					<div className="flex items-center justify-between gap-3">
-						<h2 id="okp-step2-sheet-title">
-							รถคันที่ {activeSheetCar.carIndex + 1} · {activeSheetCar.space?.title.toUpperCase()}
-						</h2>
+						<div>
+							<h2 id="okp-step2-sheet-title">
+								รถคันที่ {activeSheetCar.carIndex + 1} · {activeSheetCar.space?.title.toUpperCase()}
+							</h2>
+							<p className="mt-0.5 text-xs text-muted-foreground">
+								{activeSheetCar.assignedVehicleTypeTitle || session.vehicleTypeTitle}
+							</p>
+						</div>
 						<button
 							id="okp-step2-sheet-close"
 							className="okp-step2__sheet-close"

@@ -6,7 +6,7 @@ import { Download, Maximize2, Minus, Plus } from 'lucide-react';
 import * as THREE from 'three';
 import type { ParkingSpaceItem } from '@/features/booking/parkingMapUtils';
 import type { CameraAction } from './ParkingCamera';
-import { buildParking3DLayout } from './parkingCoordinates';
+import { buildParking3DLayout, buildSlotEntryCurve } from './parkingCoordinates';
 import ParkingLoading from './ParkingLoading';
 import ParkingScene from './ParkingScene';
 import type { Parking3DSlot, Parking3DViewProps } from './parkingTypes';
@@ -73,17 +73,21 @@ export default function Parking3DView({
 		[layout, selectedAreaRowYs]
 	);
 
-	const triggerCamera = useCallback((type: CameraAction['type'], slot?: Parking3DSlot) => {
-		seqRef.current += 1;
-		setCameraAction({ type, slot, seq: seqRef.current });
-	}, []);
+	const triggerCamera = useCallback(
+		(type: CameraAction['type'], slot?: Parking3DSlot, approachSign?: 1 | -1) => {
+			seqRef.current += 1;
+			setCameraAction({ type, slot, approachSign, seq: seqRef.current });
+		},
+		[]
+	);
 
 	const handleSelect3D = useCallback(
 		(space: ParkingSpaceItem, slot3D: Parking3DSlot) => {
 			onSelectSpace(space);
-			triggerCamera('focus', slot3D);
+			const { approachSign } = buildSlotEntryCurve(slot3D, layout3D.bounds);
+			triggerCamera('focus', slot3D, approachSign);
 		},
-		[onSelectSpace, triggerCamera]
+		[onSelectSpace, triggerCamera, layout3D.bounds]
 	);
 
 	if (!webglOk || contextLost) {

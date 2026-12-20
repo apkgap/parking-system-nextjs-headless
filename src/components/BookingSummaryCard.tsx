@@ -33,11 +33,11 @@ export default function BookingSummaryCard({
 			<dl id={`${idPrefix}-summary-list`} className="okp-booking-summary__list m-0 flex flex-col gap-3 border-y border-border py-4 text-xs">
 				<div className="flex items-center justify-between gap-4">
 					<dt className="text-muted-foreground">สถานที่</dt>
-					<dd className="m-0 font-medium text-foreground">{locationText}</dd>
+					<dd id={`${idPrefix}-val-location`} className="m-0 font-medium text-foreground">{locationText}</dd>
 				</div>
 				<div className="flex items-center justify-between gap-4">
 					<dt className="text-muted-foreground">รถ</dt>
-					<dd className="m-0 font-medium text-foreground">{vehicleText}</dd>
+					<dd id={`${idPrefix}-val-vehicle`} className="m-0 text-right font-medium text-foreground">{vehicleText}</dd>
 				</div>
 				<div className="flex items-center justify-between gap-4">
 					<dt className="text-muted-foreground">ช่องจอด</dt>

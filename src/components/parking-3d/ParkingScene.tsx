@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useMemo } from 'react';
+import { Environment, Lightformer } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import type * as THREE from 'three';
 import type { ParkingSpaceItem } from '@/features/booking/parkingMapUtils';
+import ParkingArchitecture from './ParkingArchitecture';
 import ParkingCamera, { type CameraAction } from './ParkingCamera';
 import ParkingCars from './ParkingCars';
 import ParkingGround from './ParkingGround';
@@ -94,13 +96,56 @@ export default function ParkingScene({
 		<>
 			<color attach="background" args={[theme.bg]} />
 			<fog attach="fog" args={[theme.fog, fogRange[0], fogRange[1]]} />
-			<hemisphereLight args={[theme.isDark ? '#8ba4d0' : '#ffffff', theme.isDark ? '#1a1d24' : '#b8cbb3', theme.hemiIntensity]} />
+
+			{/* Baked once per theme via frames={1} for showroom automotive reflections without HDR assets */}
+			<Environment key={theme.isDark ? 'env-dark' : 'env-light'} resolution={128} frames={1}>
+				<Lightformer
+					form="rect"
+					intensity={theme.isDark ? 2.4 : 1.15}
+					position={[0, 12, 0]}
+					rotation={[Math.PI / 2, 0, 0]}
+					scale={[26, 8, 1]}
+					color={theme.isDark ? '#e2e8f0' : '#f1f5f9'}
+				/>
+				<Lightformer
+					form="rect"
+					intensity={theme.isDark ? 1.8 : 0.78}
+					position={[12, 5, 8]}
+					rotation={[0, -Math.PI / 3, 0]}
+					scale={[14, 3.5, 1]}
+					color={theme.isDark ? '#ffffff' : '#e2e8f0'}
+				/>
+				<Lightformer
+					form="rect"
+					intensity={theme.isDark ? 1.35 : 0.62}
+					position={[-12, 4, -8]}
+					rotation={[0, Math.PI / 3, 0]}
+					scale={[14, 3, 1]}
+					color={theme.isDark ? '#93c5fd' : '#cbd5e1'}
+				/>
+				<Lightformer
+					form="ring"
+					intensity={theme.isDark ? 1.1 : 0.22}
+					position={[0, 2, -14]}
+					scale={[10, 10, 1]}
+					color="#c81032"
+				/>
+			</Environment>
+
+			<hemisphereLight
+				args={[
+					theme.isDark ? '#9ab0d9' : '#ffffff',
+					theme.isDark ? '#1a1d24' : '#b8cbb3',
+					theme.hemiIntensity,
+				]}
+			/>
 			<ambientLight intensity={theme.ambientIntensity} />
 			<directionalLight position={[22, 42, 26]} intensity={theme.keyLightIntensity} />
 			<directionalLight position={[-18, 22, -16]} intensity={theme.fillLightIntensity} />
 
 			<ParkingGround layout3D={layout3D} theme={theme} />
-			<ParkingProps layout3D={layout3D} />
+			<ParkingArchitecture layout3D={layout3D} theme={theme} />
+			<ParkingProps layout3D={layout3D} theme={theme} />
 			<ParkingSpaces
 				layout3D={layout3D}
 				occupiedSet={occupiedSet}

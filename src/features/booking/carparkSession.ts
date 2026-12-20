@@ -13,6 +13,12 @@ export interface CarparkCustomerProfile {
 	serviceValet: boolean;
 }
 
+export interface VehicleGroup {
+	vehicleTypeId: string;
+	vehicleTypeTitle: string;
+	count: number;
+}
+
 export interface CarparkSessionState {
 	startDate: string;
 	startTime: string;
@@ -22,6 +28,7 @@ export interface CarparkSessionState {
 	vehicleTypeId: string;
 	vehicleTypeTitle: string;
 	vehicleCount: number;
+	vehicleGroups?: VehicleGroup[];
 	carSlots: CarSlot[];
 	customer?: CarparkCustomerProfile;
 }
@@ -58,10 +65,18 @@ export function getDefaultCarparkSession(): CarparkSessionState {
 		vehicleTypeId: '',
 		vehicleTypeTitle: 'รถยนต์',
 		vehicleCount: 1,
+		vehicleGroups: [
+			{
+				vehicleTypeId: '',
+				vehicleTypeTitle: 'รถยนต์',
+				count: 1,
+			},
+		],
 		carSlots: [
 			{
 				carIndex: 0,
 				assignedVehicleType: '',
+				assignedVehicleTypeTitle: 'รถยนต์',
 				otherTypeCar: '',
 				licensePlate: '',
 				space: null,
@@ -98,6 +113,58 @@ export function syncCarSlotsCount(
 	return next;
 }
 
+export function syncCarSlotsFromGroups(
+	existing: CarSlot[],
+	groups: VehicleGroup[]
+): CarSlot[] {
+	const safeGroups = (Array.isArray(groups) && groups.length > 0
+		? groups
+		: [{ vehicleTypeId: '', vehicleTypeTitle: 'รถยนต์', count: 1 }]
+	).map((g) => ({
+		vehicleTypeId: String(g.vehicleTypeId || ''),
+		vehicleTypeTitle: String(g.vehicleTypeTitle || 'รถยนต์').trim() || 'รถยนต์',
+		count: Math.max(1, Math.min(20, Math.floor(Number(g.count) || 1))),
+	}));
+
+	const remainingByType = new Map<string, CarSlot[]>();
+	existing.forEach((slot) => {
+		const key = String(slot.assignedVehicleType || '');
+		const arr = remainingByType.get(key) || [];
+		arr.push(slot);
+		remainingByType.set(key, arr);
+	});
+
+	const next: CarSlot[] = [];
+	for (const group of safeGroups) {
+		for (let j = 0; j < group.count && next.length < 20; j++) {
+			const bucket = remainingByType.get(group.vehicleTypeId);
+			const reused = bucket && bucket.length > 0 ? bucket.shift() : undefined;
+			const fallbackIdx = reused ?? existing[next.length];
+			const usePrev: CarSlot | undefined =
+				reused ?? (fallbackIdx && !fallbackIdx.assignedVehicleType ? fallbackIdx : undefined);
+			next.push({
+				carIndex: next.length,
+				assignedVehicleType: group.vehicleTypeId,
+				assignedVehicleTypeTitle: group.vehicleTypeTitle,
+				otherTypeCar: usePrev?.otherTypeCar || '',
+				licensePlate: usePrev?.licensePlate || '',
+				space: usePrev?.space || null,
+			});
+		}
+	}
+	return next;
+}
+
+export function formatVehicleGroupsSummary(
+	groups: VehicleGroup[] | undefined,
+	fallbackTitle: string
+): string {
+	if (!Array.isArray(groups) || groups.length === 0) return fallbackTitle || 'รถยนต์';
+	const valid = groups.filter((g) => g.count > 0);
+	if (valid.length === 0) return fallbackTitle || 'รถยนต์';
+	return valid.map((g) => `${g.vehicleTypeTitle || 'รถยนต์'} ×${g.count}`).join(', ');
+}
+
 export function loadCarparkSession(): CarparkSessionState {
 	const fallback = getDefaultCarparkSession();
 	if (typeof window === 'undefined') return fallback;
@@ -105,22 +172,41 @@ export function loadCarparkSession(): CarparkSessionState {
 		const raw = window.sessionStorage.getItem(CARPARK_SESSION_KEY);
 		if (!raw) return fallback;
 		const parsed = JSON.parse(raw) as Partial<CarparkSessionState>;
-		const count = Math.max(1, Math.min(20, Number(parsed.vehicleCount) || 1));
-		const vTypeId = String(parsed.vehicleTypeId || '');
-		const slots = syncCarSlotsCount(
+		const legacyCount = Math.max(1, Math.min(20, Number(parsed.vehicleCount) || 1));
+		const legacyTypeId = String(parsed.vehicleTypeId || '');
+		const legacyTypeTitle = String(parsed.vehicleTypeTitle || fallback.vehicleTypeTitle);
+
+		const groups: VehicleGroup[] =
+			Array.isArray(parsed.vehicleGroups) && parsed.vehicleGroups.length > 0
+				? parsed.vehicleGroups.map((g) => ({
+						vehicleTypeId: String(g?.vehicleTypeId || ''),
+						vehicleTypeTitle: String(g?.vehicleTypeTitle || legacyTypeTitle || 'รถยนต์'),
+						count: Math.max(1, Math.min(20, Math.floor(Number(g?.count) || 1))),
+					}))
+				: [
+						{
+							vehicleTypeId: legacyTypeId,
+							vehicleTypeTitle: legacyTypeTitle,
+							count: legacyCount,
+						},
+					];
+
+		const slots = syncCarSlotsFromGroups(
 			Array.isArray(parsed.carSlots) ? parsed.carSlots : [],
-			count,
-			vTypeId
+			groups
 		);
+		const totalCount = slots.length;
+		const firstGroup = groups[0];
 		return {
 			startDate: parsed.startDate || fallback.startDate,
 			startTime: parsed.startTime || fallback.startTime,
 			endDate: parsed.endDate || fallback.endDate,
 			endTime: parsed.endTime || fallback.endTime,
 			location: parsed.location || fallback.location,
-			vehicleTypeId: vTypeId,
-			vehicleTypeTitle: parsed.vehicleTypeTitle || fallback.vehicleTypeTitle,
-			vehicleCount: count,
+			vehicleTypeId: firstGroup?.vehicleTypeId ?? legacyTypeId,
+			vehicleTypeTitle: formatVehicleGroupsSummary(groups, legacyTypeTitle),
+			vehicleCount: totalCount,
+			vehicleGroups: groups,
 			carSlots: slots,
 			customer: {
 				fullname: parsed.customer?.fullname || '',

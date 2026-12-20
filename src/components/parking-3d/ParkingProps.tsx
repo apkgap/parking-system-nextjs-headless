@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { Parking3DLayout } from './parkingTypes';
+import type { ParkingThemePalette } from './useParkingTheme';
 
 interface ParkingPropsProps {
 	layout3D: Parking3DLayout;
+	theme: ParkingThemePalette;
 }
 
 function createRowBadgeTexture(label: string): THREE.CanvasTexture {
@@ -30,7 +32,7 @@ function createRowBadgeTexture(label: string): THREE.CanvasTexture {
 	return tex;
 }
 
-export default function ParkingProps({ layout3D }: ParkingPropsProps) {
+export default function ParkingProps({ layout3D, theme }: ParkingPropsProps) {
 	const wheelStopRef = useRef<THREE.InstancedMesh>(null);
 	const trunkRef = useRef<THREE.InstancedMesh>(null);
 	const canopyRef = useRef<THREE.InstancedMesh>(null);
@@ -44,14 +46,19 @@ export default function ParkingProps({ layout3D }: ParkingPropsProps) {
 	);
 	const trunkGeom = useMemo(() => new THREE.CylinderGeometry(0.18, 0.24, 1.5, 7), []);
 	const trunkMat = useMemo(
-		() => new THREE.MeshStandardMaterial({ color: '#785a46', roughness: 0.95 }),
+		() => new THREE.MeshStandardMaterial({ color: '#6b5040', roughness: 0.95 }),
 		[]
 	);
 	const canopyGeom = useMemo(() => new THREE.IcosahedronGeometry(1.35, 0), []);
 	const canopyMat = useMemo(
-		() => new THREE.MeshStandardMaterial({ color: '#64a86b', roughness: 0.85, flatShading: true }),
+		() => new THREE.MeshStandardMaterial({ color: '#4f8a57', roughness: 0.88, flatShading: true }),
 		[]
 	);
+
+	useEffect(() => {
+		wheelStopMat.color.set(theme.isDark ? '#334155' : '#475569');
+		canopyMat.color.set(theme.isDark ? '#274d35' : '#4f8a57');
+	}, [theme.isDark, wheelStopMat, canopyMat]);
 
 	const treePositions = useMemo(() => {
 		const pts: Array<{ x: number; z: number; scale: number }> = [];
@@ -137,7 +144,8 @@ export default function ParkingProps({ layout3D }: ParkingPropsProps) {
 			{layout3D.slots.length > 0 && (
 				<instancedMesh
 					ref={wheelStopRef}
-					args={[wheelStopGeom, wheelStopMat, layout3D.slots.length]}
+					args={[wheelStopGeom, undefined, layout3D.slots.length]}
+					material={wheelStopMat}
 					frustumCulled={false}
 				/>
 			)}
@@ -146,12 +154,14 @@ export default function ParkingProps({ layout3D }: ParkingPropsProps) {
 				<>
 					<instancedMesh
 						ref={trunkRef}
-						args={[trunkGeom, trunkMat, treePositions.length]}
+						args={[trunkGeom, undefined, treePositions.length]}
+						material={trunkMat}
 						frustumCulled={false}
 					/>
 					<instancedMesh
 						ref={canopyRef}
-						args={[canopyGeom, canopyMat, treePositions.length]}
+						args={[canopyGeom, undefined, treePositions.length]}
+						material={canopyMat}
 						frustumCulled={false}
 					/>
 				</>
@@ -173,7 +183,7 @@ export default function ParkingProps({ layout3D }: ParkingPropsProps) {
 			<group name="okp-entry-booth" position={[gateX, 0, gateZ]}>
 				<mesh position={[0, 1.35, 0]}>
 					<boxGeometry args={[2.2, 2.7, 2.2]} />
-					<meshStandardMaterial color="#ffffff" roughness={0.6} />
+					<meshStandardMaterial color={theme.isDark ? '#cbd5e1' : '#e2e8f0'} roughness={0.68} />
 				</mesh>
 				<mesh position={[0, 2.85, 0]}>
 					<boxGeometry args={[2.65, 0.34, 2.65]} />

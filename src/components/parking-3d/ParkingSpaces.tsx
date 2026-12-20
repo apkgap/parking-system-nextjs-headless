@@ -52,8 +52,13 @@ export default function ParkingSpaces({
 			new THREE.MeshBasicMaterial({
 				color: theme.marking,
 			}),
-		[theme.marking]
+		[]
 	);
+
+	useEffect(() => {
+		borderMaterial.color.set(theme.marking);
+		invalidate();
+	}, [theme.marking, borderMaterial, invalidate]);
 
 	useEffect(() => {
 		return () => {
@@ -155,12 +160,14 @@ export default function ParkingSpaces({
 		<group name="okp-parking-spaces">
 			<instancedMesh
 				ref={borderRef}
-				args={[borderGeometry, borderMaterial, layout3D.slots.length]}
+				args={[borderGeometry, undefined, layout3D.slots.length]}
+				material={borderMaterial}
 				frustumCulled={false}
 			/>
 			<instancedMesh
 				ref={meshRef}
-				args={[slotGeometry, slotMaterial, layout3D.slots.length]}
+				args={[slotGeometry, undefined, layout3D.slots.length]}
+				material={slotMaterial}
 				receiveShadow
 				frustumCulled={false}
 				onPointerDown={handlePointerDown}

@@ -587,7 +587,7 @@
 }
 
 .okp-step2__car-type {
-	color: #475569;
+	color: var(--muted-foreground);
 	font-size: 13px;
 }
 
@@ -637,10 +637,10 @@
 	width: 100%;
 	min-height: 78px;
 	margin-top: 10px;
-	border: 1px dashed #cbd5e1;
-	background: #f1f5f9;
+	border: 1px dashed var(--border);
+	background: var(--secondary);
 	border-radius: 10px;
-	color: #475569;
+	color: var(--muted-foreground);
 	cursor: pointer;
 }
 

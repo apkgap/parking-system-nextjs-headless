@@ -25,6 +25,7 @@ export interface SelectedSpaceRef {
 export interface CarSlot {
 	carIndex: number;
 	assignedVehicleType: string;
+	assignedVehicleTypeTitle?: string;
 	otherTypeCar: string;
 	licensePlate: string;
 	space: SelectedSpaceRef | null;

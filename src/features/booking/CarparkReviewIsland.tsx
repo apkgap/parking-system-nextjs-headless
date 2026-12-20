@@ -214,7 +214,10 @@ export default function CarparkReviewIsland() {
 						<dt className="text-muted-foreground">ช่องจอดและทะเบียน</dt>
 						<dd className="m-0 font-medium text-foreground">
 							{session.carSlots
-								.map((c, i) => `คันที่ ${i + 1}: ${(c.space?.title || '-').toUpperCase()} (${c.licensePlate || '-'})`)
+								.map((c, i) => {
+									const vLabel = c.assignedVehicleTypeTitle || session.vehicleTypeTitle;
+									return `คันที่ ${i + 1} (${vLabel}): ${(c.space?.title || '-').toUpperCase()} (${c.licensePlate || '-'})`;
+								})
 								.join(' · ')}
 						</dd>
 					</div>

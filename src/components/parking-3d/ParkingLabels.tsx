@@ -24,7 +24,7 @@ export default function ParkingLabels({
 			return {
 				postId: slot.postId,
 				x: slot.x,
-				z: slot.z + slot.aisleDirection * 1.95,
+				z: slot.z + slot.aisleDirection * 2.12,
 				texture: createLabelTexture(
 					slot.code,
 					isSelected,
@@ -44,7 +44,7 @@ export default function ParkingLabels({
 	return (
 		<group name="okp-parking-labels">
 			{textures.map((item) => (
-				<mesh key={item.postId} position={[item.x, 0.145, item.z]} rotation={[-Math.PI / 2, 0, 0]}>
+				<mesh key={item.postId} position={[item.x, 0.165, item.z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4}>
 					<planeGeometry args={[2.0, 0.95]} />
 					<meshBasicMaterial map={item.texture} transparent depthWrite={false} />
 				</mesh>
