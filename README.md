@@ -10,6 +10,36 @@ Headless frontend for **OK Parking**, built with **Next.js 15 (App Router)**, **
 
 ---
 
+## Live Preview & Interactive Walkthrough
+
+### 3D Smart Parking Animation (Light & Dark Mode)
+
+![3D Smart Parking Animation Demo](./docs/preview/3d-smart-parking-demo.gif)
+
+### Step-by-Step Booking Flow (GIF)
+
+![OK Parking Booking Flow](./docs/preview/booking-steps-flow.gif)
+
+### Desktop Screenshots
+
+| Step | Preview |
+| --- | --- |
+| **01. Home (`/`)** — Landing & booking guide | ![Home Desktop](./docs/preview/00-home-desktop.png) |
+| **02. Step 1 (`/carpark`)** — 2-column vehicle type & quantity repeater (`+ เพิ่มประเภทรถ`) with live summary | ![Step 1 Repeater](./docs/preview/01-step1-repeater-desktop.png) |
+| **03. Step 2 (`/carpark/spaces`) — 3D Light Mode** — Architectural daylight, translucent solar-louver canopies, LED light poles & perimeter fence | ![3D Light Mode Overview](./docs/preview/02-3d-light-overview.png) |
+| **04. Step 2 (`/carpark/spaces`) — 3D Dark Mode** — Glowing warm-white LED streetlamps, ground light pools, clearcoat EV reflections & SDF bay border | ![3D Dark Mode](./docs/preview/03-3d-dark-mode.png) |
+| **05. Rear-In EV Close-Up** — Extruded EV sedan silhouette with tires, rims, underbody & aligned rear-in orientation | ![3D Rear-In Close-Up](./docs/preview/04-3d-rear-in-closeup.png) |
+| **06. Pick → Animate → Confirm Bar** — Non-blocking floating confirm bar synced with `onArrival` callback & `Enter`/`Esc` shortcuts | ![3D Confirm Bar](./docs/preview/05-3d-confirm-bar.png) |
+| **07. Multi-Car 3D Badges (`F2 #1`, `F3 #2`, `F4 #3`)** — Floating sprite badges, distinct active vs other car colors & row-overview camera | ![3D Multi-Car Badges](./docs/preview/06-3d-multi-car-badges.png) |
+
+### Mobile Screenshots (`390×844`)
+
+| Tap Car → Bottom Sheet (`เปลี่ยนช่อง` / `ยกเลิกช่อง`) | Move-Mode Banner (`กำลังย้ายรถคันที่ 2`) |
+| :---: | :---: |
+| <img src="./docs/preview/07-mobile-bottom-sheet.png" width="280" alt="Mobile Bottom Sheet" /> | <img src="./docs/preview/08-mobile-move-banner.png" width="280" alt="Mobile Move Banner" /> |
+
+---
+
 ## Tech Stack
 
 | Layer | Technology | Version / Notes |
