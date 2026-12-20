@@ -709,7 +709,7 @@
 	padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
 	border: 0;
 	border-radius: 16px 16px 0 0;
-	background: #fff;
+	background: var(--card);
 	color: var(--okp-step2-navy);
 }
 
@@ -729,7 +729,8 @@
 	height: 44px;
 	border: 0;
 	border-radius: 50%;
-	background: #eef4fb;
+	background: var(--secondary);
+	color: var(--foreground);
 	cursor: pointer;
 }
 

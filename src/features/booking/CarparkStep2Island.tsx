@@ -82,6 +82,9 @@ export default function CarparkStep2Island({
 	const [activeCarIndex, setActiveCarIndex] = useState(0);
 	const [expandedCarIndex, setExpandedCarIndex] = useState<number | null>(0);
 	const [sheetCarIndex, setSheetCarIndex] = useState<number | null>(null);
+	const [movingCarIndex, setMovingCarIndex] = useState<number | null>(null);
+	const [focusRequest, setFocusRequest] = useState<{ spaceId: number; seq: number } | null>(null);
+	const [lastMoveRequest, setLastMoveRequest] = useState<{ spaceId: number; seq: number } | null>(null);
 	const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null);
 	const [isMobile, setIsMobile] = useState(false);
 	const [displayMode, setDisplayMode] = useState<'map' | 'list' | '3d'>('3d');
@@ -92,6 +95,7 @@ export default function CarparkStep2Island({
 	const sheetRef = useRef<HTMLDialogElement | null>(null);
 	const viewRef = useRef<HTMLDivElement | null>(null);
 	const mapRef = useRef<HTMLDivElement | null>(null);
+	const eventSeqRef = useRef(0);
 
 	useEffect(() => {
 		const handleResize = () => setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
@@ -249,55 +253,64 @@ export default function CarparkStep2Island({
 		return Math.min(Math.max(0, fallbackIdx), Math.max(0, slots.length - 1));
 	};
 
+	const activateCar = (carIdx: number, shouldFocusCamera = true) => {
+		setActiveCarIndex(carIdx);
+		setExpandedCarIndex(carIdx);
+		if (shouldFocusCamera) {
+			const postId = Number(session.carSlots[carIdx]?.space?.parking_post_id || 0);
+			if (postId > 0) {
+				eventSeqRef.current += 1;
+				setFocusRequest({ spaceId: postId, seq: eventSeqRef.current });
+			}
+		}
+	};
+
 	const handleSelectSpace = (space: ParkingSpaceItem) => {
 		const postId = Number(space.id);
 		if (occupiedSet.has(postId)) return;
 
 		const existingCarIdx = assignedCarBySpaceId.get(postId);
-		if (existingCarIdx !== undefined && existingCarIdx !== activeCarIndex) return;
-
-		if (existingCarIdx === activeCarIndex) {
+		if (existingCarIdx !== undefined) {
+			// Clicking/tapping any own car switches to it on Desktop, or opens its action Bottom Sheet on Mobile
+			setMovingCarIndex(null);
+			activateCar(existingCarIdx, !isMobile);
 			if (isMobile) {
-				setSheetCarIndex(activeCarIndex);
-				return;
+				setSheetCarIndex(existingCarIdx);
 			}
-			setSession((prev) => ({
-				...prev,
-				carSlots: prev.carSlots.map((c, idx) =>
-					idx === activeCarIndex ? { ...c, space: null } : c
-				),
-			}));
 			return;
 		}
 
+		const targetCarIdx = movingCarIndex ?? activeCarIndex;
 		const code = getSpaceCode(space);
-		let nextSlotsSnapshot: CarSlot[] = [];
-		setSession((prev) => {
-			nextSlotsSnapshot = prev.carSlots.map((c, idx) =>
-				idx === activeCarIndex
-					? {
-							...c,
-							space: {
-								id: space.id,
-								parking_post_id: space.id,
-								parking_id: space.parking_id || space.title || '',
-								title: code,
-							},
-						}
-					: c
-			);
-			return { ...prev, carSlots: nextSlotsSnapshot };
-		});
+		const nextSlotsSnapshot: CarSlot[] = session.carSlots.map((c, idx) =>
+			idx === targetCarIdx
+				? {
+						...c,
+						space: {
+							id: space.id,
+							parking_post_id: space.id,
+							parking_id: space.parking_id || space.title || '',
+							title: code,
+						},
+					}
+				: c
+		);
+		setSession((prev) => ({ ...prev, carSlots: nextSlotsSnapshot }));
 
-		const nextIdx = findNextActiveIndex(nextSlotsSnapshot, activeCarIndex);
+		eventSeqRef.current += 1;
+		setLastMoveRequest({ spaceId: postId, seq: eventSeqRef.current });
+		setMovingCarIndex(null);
+
+		const nextIdx = findNextActiveIndex(nextSlotsSnapshot, targetCarIdx);
 		setActiveCarIndex(nextIdx);
 		const selectionComplete = nextSlotsSnapshot.every((c) => Boolean(c.space));
 		const firstMissingPlate = selectionComplete
 			? nextSlotsSnapshot.find((c) => !isValidLicensePlate(c.licensePlate))
 			: undefined;
-		const focusCar = firstMissingPlate?.carIndex ?? activeCarIndex;
+		const focusCar = firstMissingPlate?.carIndex ?? nextIdx;
+		setActiveCarIndex(focusCar);
 		setExpandedCarIndex(focusCar);
-		if (isMobile && selectionComplete) {
+		if (isMobile && selectionComplete && movingCarIndex === null) {
 			setSheetCarIndex(focusCar);
 		}
 	};
@@ -318,11 +331,16 @@ export default function CarparkStep2Island({
 				idx === carIdx ? { ...c, space: null } : c
 			),
 		}));
+		setMovingCarIndex(null);
+		setSheetCarIndex(null);
 		setActiveCarIndex(carIdx);
+		setExpandedCarIndex(carIdx);
 	};
 
 	const handleChangeSlotForCar = (carIdx: number) => {
 		setActiveCarIndex(carIdx);
+		setExpandedCarIndex(carIdx);
+		setMovingCarIndex(carIdx);
 		setSheetCarIndex(null);
 		viewRef.current?.focus({ preventScroll: true });
 		viewRef.current?.scrollIntoView({ block: 'nearest' });
@@ -341,8 +359,11 @@ export default function CarparkStep2Island({
 
 	useEffect(() => {
 		const dialog = sheetRef.current;
-		if (isMobile && sheetCarIndex !== null && dialog && !dialog.open) {
-			dialog.showModal();
+		if (!dialog) return;
+		if (isMobile && sheetCarIndex !== null) {
+			if (!dialog.open) dialog.showModal();
+		} else if (dialog.open) {
+			dialog.close();
 		}
 	}, [isMobile, sheetCarIndex]);
 
@@ -364,7 +385,7 @@ export default function CarparkStep2Island({
 			ariaLabel = `ช่อง ${code} เลือกไว้ให้รถคันที่ ${activeCarIndex + 1}`;
 		} else if (isSelectedForOther) {
 			stateClass = 'is-selected-other';
-			ariaLabel = `ช่อง ${code} เลือกไว้ให้รถคันที่ ${assignedIdx + 1}`;
+			ariaLabel = `ช่อง ${code} เลือกไว้ให้รถคันที่ ${assignedIdx + 1} กดเพื่อสลับมาแก้ไข`;
 		}
 
 		return (
@@ -373,7 +394,7 @@ export default function CarparkStep2Island({
 				className={`okp-step2__slot ${stateClass}`}
 				key={postId}
 				type="button"
-				disabled={isOccupied || isSelectedForOther}
+				disabled={isOccupied}
 				aria-pressed={isSelectedForActive}
 				aria-label={ariaLabel}
 				title={ariaLabel}
@@ -573,6 +594,31 @@ export default function CarparkStep2Island({
 						</div>
 					)}
 
+					{movingCarIndex !== null && session.carSlots[movingCarIndex] && (
+						<div
+							id="okp-step2-move-banner"
+							className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-accent px-4 py-2.5 text-xs font-medium text-foreground"
+							role="status"
+							aria-live="polite"
+						>
+							<span>
+								กำลังย้ายรถคันที่ {movingCarIndex + 1}
+								{session.carSlots[movingCarIndex].space
+									? ` (${session.carSlots[movingCarIndex].space?.title.toUpperCase()})`
+									: ''}{' '}
+								— แตะช่องว่างใหม่
+							</span>
+							<button
+								id="okp-step2-cancel-move"
+								className="cursor-pointer rounded-lg border border-border bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-secondary"
+								type="button"
+								onClick={() => setMovingCarIndex(null)}
+							>
+								ยกเลิก
+							</button>
+						</div>
+					)}
+
 					{checking ? (
 						<div id="okp-step2-loading" className="okp-step2__empty-state" role="status" aria-live="polite">
 							<p className="text-sm font-semibold text-foreground">กำลังตรวจสอบช่องว่าง...</p>
@@ -612,6 +658,8 @@ export default function CarparkStep2Island({
 							selectedAreaRowYs={
 								selectedArea ? new Set(selectedArea.rows.map((r) => r.y)) : null
 							}
+							focusRequest={focusRequest}
+							lastMoveRequest={lastMoveRequest}
 							onSelectSpace={handleSelectSpace}
 						/>
 					) : displayMode === 'map' ? (
@@ -799,7 +847,13 @@ export default function CarparkStep2Island({
 												type="button"
 												aria-expanded={isExpanded}
 												aria-controls={panelId}
-												onClick={() => setExpandedCarIndex(isExpanded ? null : car.carIndex)}
+												onClick={() => {
+													if (isExpanded) {
+														setExpandedCarIndex(null);
+													} else {
+														activateCar(car.carIndex, true);
+													}
+												}}
 											>
 												<span>
 													<Car size={17} aria-hidden="true" />
@@ -904,7 +958,7 @@ export default function CarparkStep2Island({
 								รถคันที่ {activeSheetCar.carIndex + 1} · {activeSheetCar.space?.title.toUpperCase()}
 							</h2>
 							<p className="mt-0.5 text-xs text-muted-foreground">
-								{activeSheetCar.assignedVehicleTypeTitle || session.vehicleTypeTitle}
+								ประเภท: {activeSheetCar.assignedVehicleTypeTitle || session.vehicleTypeTitle}
 							</p>
 						</div>
 						<button
@@ -918,9 +972,27 @@ export default function CarparkStep2Island({
 						</button>
 					</div>
 					{renderPlateInput(activeSheetCar, 'mobile-sheet')}
+					<div id="okp-step2-sheet-actions" className="mt-3 flex flex-wrap items-center gap-2">
+						<button
+							id="okp-step2-sheet-change-slot"
+							className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center rounded-xl border border-border bg-secondary px-4 text-xs font-medium text-foreground"
+							type="button"
+							onClick={() => handleChangeSlotForCar(activeSheetCar.carIndex)}
+						>
+							เปลี่ยนช่อง
+						</button>
+						<button
+							id="okp-step2-sheet-remove-slot"
+							className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center rounded-xl border border-destructive/40 bg-background px-4 text-xs font-medium text-destructive"
+							type="button"
+							onClick={() => removeSpace(activeSheetCar.carIndex)}
+						>
+							ยกเลิกช่อง
+						</button>
+					</div>
 					<button
 						id="okp-step2-sheet-save"
-						className="okp-step2__next mt-4 w-full"
+						className="okp-step2__next mt-3 w-full"
 						type="button"
 						disabled={!isValidLicensePlate(activeSheetCar.licensePlate)}
 						onClick={() => {

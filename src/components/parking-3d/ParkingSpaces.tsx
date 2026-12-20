@@ -123,9 +123,7 @@ export default function ParkingSpaces({
 		const slot = layout3D.slots[hoveredIndex];
 		if (!slot) return;
 		const isOccupied = occupiedSet.has(slot.postId);
-		const assignedIdx = assignedCarBySpaceId.get(slot.postId);
-		const isOther = assignedIdx !== undefined && assignedIdx !== activeCarIndex;
-		document.body.style.cursor = isOccupied || isOther ? 'not-allowed' : 'pointer';
+		document.body.style.cursor = isOccupied ? 'not-allowed' : 'pointer';
 		return () => {
 			document.body.style.cursor = 'auto';
 		};
@@ -147,8 +145,7 @@ export default function ParkingSpaces({
 		const slot = layout3D.slots[e.instanceId];
 		if (!slot) return;
 		const isOccupied = occupiedSet.has(slot.postId);
-		const assignedIdx = assignedCarBySpaceId.get(slot.postId);
-		if (isOccupied || (assignedIdx !== undefined && assignedIdx !== activeCarIndex)) {
+		if (isOccupied) {
 			return;
 		}
 		onSelectSpace(slot.space, slot);

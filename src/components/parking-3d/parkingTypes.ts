@@ -53,12 +53,19 @@ export interface Parking3DLayout {
 	slotLength: number;
 }
 
+export interface Parking3DSpaceEvent {
+	spaceId: number;
+	seq: number;
+}
+
 export interface Parking3DViewProps {
 	layout: ParkingLayout;
 	occupiedSet: Set<number>;
 	assignedCarBySpaceId: Map<number, number>;
 	activeCarIndex: number;
 	selectedAreaRowYs: Set<number> | null;
+	focusRequest?: Parking3DSpaceEvent | null;
+	lastMoveRequest?: Parking3DSpaceEvent | null;
 	onSelectSpace: (space: ParkingSpaceItem) => void;
 }
 

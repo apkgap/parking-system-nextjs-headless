@@ -27,6 +27,8 @@ export default function Parking3DView({
 	assignedCarBySpaceId,
 	activeCarIndex,
 	selectedAreaRowYs,
+	focusRequest,
+	lastMoveRequest,
 	onSelectSpace,
 }: Parking3DViewProps) {
 	const [webglOk, setWebglOk] = useState(true);
@@ -81,6 +83,14 @@ export default function Parking3DView({
 		[]
 	);
 
+	useEffect(() => {
+		if (!focusRequest || !focusRequest.spaceId) return;
+		const slot3D = layout3D.slots.find((s) => s.postId === focusRequest.spaceId);
+		if (!slot3D) return;
+		const { approachSign } = buildSlotEntryCurve(slot3D, layout3D.bounds);
+		triggerCamera('focus', slot3D, approachSign);
+	}, [focusRequest?.seq]);
+
 	const handleSelect3D = useCallback(
 		(space: ParkingSpaceItem, slot3D: Parking3DSlot) => {
 			onSelectSpace(space);
@@ -128,6 +138,7 @@ export default function Parking3DView({
 						occupiedSet={occupiedSet}
 						assignedCarBySpaceId={assignedCarBySpaceId}
 						activeCarIndex={activeCarIndex}
+						lastMoveRequest={lastMoveRequest}
 						cameraAction={cameraAction}
 						onSelectSpace={handleSelect3D}
 						onContextLost={() => setContextLost(true)}

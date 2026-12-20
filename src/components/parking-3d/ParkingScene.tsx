@@ -13,7 +13,7 @@ import ParkingLabels from './ParkingLabels';
 import ParkingProps from './ParkingProps';
 import ParkingSelectionBeacon from './ParkingSelectionBeacon';
 import ParkingSpaces from './ParkingSpaces';
-import type { Parking3DLayout, Parking3DPerf, Parking3DSlot } from './parkingTypes';
+import type { Parking3DLayout, Parking3DPerf, Parking3DSlot, Parking3DSpaceEvent } from './parkingTypes';
 import { useParkingTheme } from './useParkingTheme';
 
 declare global {
@@ -27,6 +27,7 @@ interface ParkingSceneProps {
 	occupiedSet: Set<number>;
 	assignedCarBySpaceId: Map<number, number>;
 	activeCarIndex: number;
+	lastMoveRequest?: Parking3DSpaceEvent | null;
 	cameraAction: CameraAction | null;
 	onSelectSpace: (space: ParkingSpaceItem, slot3D: Parking3DSlot) => void;
 	onContextLost: () => void;
@@ -38,6 +39,7 @@ export default function ParkingScene({
 	occupiedSet,
 	assignedCarBySpaceId,
 	activeCarIndex,
+	lastMoveRequest,
 	cameraAction,
 	onSelectSpace,
 	onContextLost,
@@ -159,7 +161,9 @@ export default function ParkingScene({
 				occupiedSet={occupiedSet}
 				assignedCarBySpaceId={assignedCarBySpaceId}
 				activeCarIndex={activeCarIndex}
+				lastMoveRequest={lastMoveRequest}
 				theme={theme}
+				onSelectSpace={onSelectSpace}
 			/>
 			<ParkingLabels
 				layout3D={layout3D}

@@ -25,7 +25,7 @@ export const FIGMA_COLORS = {
 	marking: '#f8fafc',
 	occupiedCar: '#94a3b8',
 	selectedCar: '#c81032',
-	otherCar: '#be1230',
+	otherCar: '#d46a7d',
 } as const;
 
 export function buildParking3DLayout(

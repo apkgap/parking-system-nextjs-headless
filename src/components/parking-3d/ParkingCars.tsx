@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { ParkingSpaceItem } from '@/features/booking/parkingMapUtils';
 import { buildSlotEntryCurve, FIGMA_COLORS } from './parkingCoordinates';
 import {
 	createContactShadowTexture,
@@ -15,7 +16,7 @@ import {
 	type LowPolyCarGeometries,
 } from './parkingGeometry';
 import ParkingGuidePath from './ParkingGuidePath';
-import type { Parking3DLayout, Parking3DSlot } from './parkingTypes';
+import type { Parking3DLayout, Parking3DSlot, Parking3DSpaceEvent } from './parkingTypes';
 import type { ParkingThemePalette } from './useParkingTheme';
 
 interface ParkingCarsProps {
@@ -23,7 +24,9 @@ interface ParkingCarsProps {
 	occupiedSet: Set<number>;
 	assignedCarBySpaceId: Map<number, number>;
 	activeCarIndex: number;
+	lastMoveRequest?: Parking3DSpaceEvent | null;
 	theme: ParkingThemePalette;
+	onSelectSpace?: (space: ParkingSpaceItem, slot3D: Parking3DSlot) => void;
 }
 
 const WHEEL_POSITIONS: Array<{ x: number; z: number; isFront: boolean }> = [
@@ -43,24 +46,30 @@ function wrapAngle(rad: number): number {
 	return a;
 }
 
+const CLICK_DRAG_THRESHOLD_PX = 6;
+
 function AnimatedUserCar({
 	slot,
 	bounds,
 	color,
 	isActive,
+	lastMoveRequest,
 	geoms,
 	coneTex,
 	shadowTex,
 	theme,
+	onSelectSpace,
 }: {
 	slot: Parking3DSlot;
 	bounds: Parking3DLayout['bounds'];
 	color: string;
 	isActive: boolean;
+	lastMoveRequest?: Parking3DSpaceEvent | null;
 	geoms: LowPolyCarGeometries;
 	coneTex: THREE.CanvasTexture;
 	shadowTex: THREE.CanvasTexture;
 	theme: ParkingThemePalette;
+	onSelectSpace?: (space: ParkingSpaceItem, slot3D: Parking3DSlot) => void;
 }) {
 	const { invalidate } = useThree();
 	const groupRef = useRef<THREE.Group>(null);
@@ -68,8 +77,10 @@ function AnimatedUserCar({
 	const frontPivotRefs = useRef<Array<THREE.Group | null>>([]);
 	const wheelSpinRefs = useRef<Array<THREE.Group | null>>([]);
 	const coneMatRef = useRef<THREE.MeshBasicMaterial>(null);
+	const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
+	const handledMoveSeqRef = useRef<number>(-1);
 
-	const elapsedRef = useRef(0);
+	const elapsedRef = useRef(ENTRY_DURATION_SEC + SETTLE_BUFFER_SEC);
 	const steerRef = useRef(0);
 	const rollRef = useRef(0);
 	const rollVelRef = useRef(0);
@@ -145,15 +156,42 @@ function AnimatedUserCar({
 		[]
 	);
 
+	const isRecentlyMoved = Boolean(
+		lastMoveRequest && lastMoveRequest.spaceId === slot.postId
+	);
+
 	useEffect(() => {
-		elapsedRef.current = reducedMotion ? ENTRY_DURATION_SEC + SETTLE_BUFFER_SEC : 0;
+		const isFreshMove = Boolean(
+			lastMoveRequest &&
+				lastMoveRequest.spaceId === slot.postId &&
+				lastMoveRequest.seq !== handledMoveSeqRef.current
+		);
+		if (isFreshMove && !reducedMotion && lastMoveRequest) {
+			handledMoveSeqRef.current = lastMoveRequest.seq;
+			elapsedRef.current = 0;
+		} else {
+			elapsedRef.current = ENTRY_DURATION_SEC + SETTLE_BUFFER_SEC;
+		}
 		steerRef.current = 0;
 		rollRef.current = 0;
 		rollVelRef.current = 0;
 		pitchRef.current = 0;
 		pitchVelRef.current = 0;
 		invalidate();
-	}, [slot.postId, reducedMotion, invalidate]);
+	}, [slot.postId, lastMoveRequest?.seq, lastMoveRequest?.spaceId, reducedMotion, invalidate]);
+
+	const handleCarPointerDown = (e: ThreeEvent<PointerEvent>) => {
+		pointerDownPos.current = { x: e.clientX, y: e.clientY };
+	};
+
+	const handleCarPointerUp = (e: ThreeEvent<PointerEvent>) => {
+		e.stopPropagation();
+		const start = pointerDownPos.current;
+		pointerDownPos.current = null;
+		if (!start || !onSelectSpace) return;
+		if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > CLICK_DRAG_THRESHOLD_PX) return;
+		onSelectSpace(slot.space, slot);
+	};
 
 	useFrame((_, rawDelta) => {
 		const grp = groupRef.current;
@@ -271,7 +309,7 @@ function AnimatedUserCar({
 
 	return (
 		<>
-			{isActive && (
+			{isActive && isRecentlyMoved && (
 				<ParkingGuidePath
 					curve={curve}
 					entryDurationSec={ENTRY_DURATION_SEC}
@@ -279,7 +317,20 @@ function AnimatedUserCar({
 					slotKey={slot.postId}
 				/>
 			)}
-			<group ref={groupRef} position={[slot.x, 0.1, slot.z]} rotation={[0, slot.facingYaw, 0]}>
+			<group
+				ref={groupRef}
+				position={[slot.x, 0.1, slot.z]}
+				rotation={[0, slot.facingYaw, 0]}
+				onPointerDown={handleCarPointerDown}
+				onPointerUp={handleCarPointerUp}
+				onPointerOver={(e) => {
+					e.stopPropagation();
+					document.body.style.cursor = 'pointer';
+				}}
+				onPointerOut={() => {
+					document.body.style.cursor = 'auto';
+				}}
+			>
 				<mesh geometry={geoms.shadow} position={[0, 0.015, 0]}>
 					<meshBasicMaterial
 						map={shadowTex}
@@ -343,7 +394,9 @@ export default function ParkingCars({
 	occupiedSet,
 	assignedCarBySpaceId,
 	activeCarIndex,
+	lastMoveRequest,
 	theme,
+	onSelectSpace,
 }: ParkingCarsProps) {
 	const { invalidate } = useThree();
 	const geoms = useMemo(() => createLowPolyCarGeometries(), []);
@@ -519,10 +572,12 @@ export default function ParkingCars({
 					bounds={layout3D.bounds}
 					color={isActive ? FIGMA_COLORS.selectedCar : FIGMA_COLORS.otherCar}
 					isActive={isActive}
+					lastMoveRequest={lastMoveRequest}
 					geoms={geoms}
 					coneTex={coneTex}
 					shadowTex={shadowTex}
 					theme={theme}
+					onSelectSpace={onSelectSpace}
 				/>
 			))}
 		</group>
