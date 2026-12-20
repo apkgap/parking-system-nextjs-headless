@@ -3,17 +3,20 @@
 import { useEffect, useMemo } from 'react';
 import { createLabelTexture } from './parkingGeometry';
 import type { Parking3DLayout } from './parkingTypes';
+import type { ParkingThemePalette } from './useParkingTheme';
 
 interface ParkingLabelsProps {
 	layout3D: Parking3DLayout;
 	assignedCarBySpaceId: Map<number, number>;
 	activeCarIndex: number;
+	theme: ParkingThemePalette;
 }
 
 export default function ParkingLabels({
 	layout3D,
 	assignedCarBySpaceId,
 	activeCarIndex,
+	theme,
 }: ParkingLabelsProps) {
 	const textures = useMemo(() => {
 		return layout3D.slots.map((slot) => {
@@ -22,10 +25,15 @@ export default function ParkingLabels({
 				postId: slot.postId,
 				x: slot.x,
 				z: slot.z + slot.aisleDirection * 1.95,
-				texture: createLabelTexture(slot.code, isSelected),
+				texture: createLabelTexture(
+					slot.code,
+					isSelected,
+					theme.labelColor,
+					theme.labelSelectedColor
+				),
 			};
 		});
-	}, [layout3D.slots, assignedCarBySpaceId, activeCarIndex]);
+	}, [layout3D.slots, assignedCarBySpaceId, activeCarIndex, theme.labelColor, theme.labelSelectedColor]);
 
 	useEffect(() => {
 		return () => {
@@ -36,7 +44,7 @@ export default function ParkingLabels({
 	return (
 		<group name="okp-parking-labels">
 			{textures.map((item) => (
-				<mesh key={item.postId} position={[item.x, 0.14, item.z]} rotation={[-Math.PI / 2, 0, 0]}>
+				<mesh key={item.postId} position={[item.x, 0.145, item.z]} rotation={[-Math.PI / 2, 0, 0]}>
 					<planeGeometry args={[2.0, 0.95]} />
 					<meshBasicMaterial map={item.texture} transparent depthWrite={false} />
 				</mesh>

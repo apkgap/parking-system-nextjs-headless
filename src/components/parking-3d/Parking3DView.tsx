@@ -106,7 +106,7 @@ export default function Parking3DView({
 		<div id="okp-parking-3d-wrap" className="okp-step2__map-frame">
 			<div
 				id="okp-parking-3d-canvas-box"
-				className="relative h-[440px] w-full overflow-hidden rounded-xl border border-border bg-[#edf1f6]"
+				className="relative h-[440px] w-full overflow-hidden rounded-xl border border-border bg-background"
 			>
 				<Canvas
 					frameloop="demand"

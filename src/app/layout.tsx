@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
 	return (
-		<html id="okp-html" className="okp-html scroll-smooth" lang="th" data-theme="light">
+		<html id="okp-html" className="okp-html scroll-smooth" lang="th" data-theme="light" suppressHydrationWarning>
 			<head>
 				<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 				<link rel="preconnect" href="https://fonts.googleapis.com" />

@@ -35,6 +35,16 @@ export default function CarparkCustomerIsland() {
 	const [errorMsg, setErrorMsg] = useState('');
 
 	useEffect(() => {
+		const saved = loadCarparkSession();
+		const step2Done =
+			saved.carSlots.length > 0 &&
+			saved.carSlots.every((c) => Boolean(c.space?.parking_post_id) && Boolean(c.licensePlate?.trim()));
+		if (!step2Done) {
+			router.replace('/carpark/spaces');
+		}
+	}, [router]);
+
+	useEffect(() => {
 		wpRest<AuthMeResponse>(`${config.customRestUrl}auth/me`)
 			.then((res) => {
 				const u = res?.data;

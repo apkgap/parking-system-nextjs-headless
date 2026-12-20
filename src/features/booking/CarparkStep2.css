@@ -202,7 +202,7 @@
 .okp-step2__map-frame {
 	overflow: hidden;
 	border-radius: 12px;
-	background: #fff;
+	background: var(--card);
 }
 
 .okp-step2__map-hint {

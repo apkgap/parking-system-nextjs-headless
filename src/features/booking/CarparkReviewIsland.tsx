@@ -55,6 +55,20 @@ export default function CarparkReviewIsland() {
 	const [submitting, setSubmitting] = useState(false);
 	const [errorMsg, setErrorMsg] = useState('');
 
+	useEffect(() => {
+		const saved = loadCarparkSession();
+		const step2Done =
+			saved.carSlots.length > 0 &&
+			saved.carSlots.every((c) => Boolean(c.space?.parking_post_id) && Boolean(c.licensePlate?.trim()));
+		if (!step2Done) {
+			router.replace('/carpark/spaces');
+			return;
+		}
+		if (!saved.customer?.fullname?.trim() || !saved.customer?.phone?.trim() || !saved.customer?.email?.trim()) {
+			router.replace('/carpark/customer');
+		}
+	}, [router]);
+
 	const vehicleQuantities = useMemo(() => {
 		const map: Record<string, number> = {};
 		session.carSlots.forEach((c) => {

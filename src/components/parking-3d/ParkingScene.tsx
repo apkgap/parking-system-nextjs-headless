@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import type * as THREE from 'three';
 import type { ParkingSpaceItem } from '@/features/booking/parkingMapUtils';
@@ -9,8 +9,10 @@ import ParkingCars from './ParkingCars';
 import ParkingGround from './ParkingGround';
 import ParkingLabels from './ParkingLabels';
 import ParkingProps from './ParkingProps';
+import ParkingSelectionBeacon from './ParkingSelectionBeacon';
 import ParkingSpaces from './ParkingSpaces';
 import type { Parking3DLayout, Parking3DPerf, Parking3DSlot } from './parkingTypes';
+import { useParkingTheme } from './useParkingTheme';
 
 declare global {
 	interface Window {
@@ -39,11 +41,16 @@ export default function ParkingScene({
 	onContextLost,
 	onSceneReady,
 }: ParkingSceneProps) {
-	const { gl, scene } = useThree();
+	const { gl, scene, invalidate } = useThree();
+	const theme = useParkingTheme();
 
 	useEffect(() => {
 		onSceneReady?.(scene);
 	}, [scene, onSceneReady]);
+
+	useEffect(() => {
+		invalidate();
+	}, [theme.isDark, invalidate]);
 
 	useEffect(() => {
 		const canvas = gl.domElement;
@@ -54,6 +61,19 @@ export default function ParkingScene({
 		canvas.addEventListener('webglcontextlost', handleLost, false);
 		return () => canvas.removeEventListener('webglcontextlost', handleLost);
 	}, [gl, onContextLost]);
+
+	const activeSelectedSlots = useMemo(
+		() =>
+			layout3D.slots.filter(
+				(s) => assignedCarBySpaceId.get(s.postId) === activeCarIndex && !occupiedSet.has(s.postId)
+			),
+		[layout3D.slots, assignedCarBySpaceId, activeCarIndex, occupiedSet]
+	);
+
+	const fogRange = useMemo<[number, number]>(() => {
+		const maxDim = Math.max(layout3D.bounds.width, layout3D.bounds.depth, 36);
+		return [maxDim * 1.15, maxDim * 2.55];
+	}, [layout3D.bounds.width, layout3D.bounds.depth]);
 
 	useEffect(() => {
 		const info = gl.info;
@@ -72,19 +92,21 @@ export default function ParkingScene({
 
 	return (
 		<>
-			<color attach="background" args={['#e6edf5']} />
-			<hemisphereLight args={['#ffffff', '#b8cbb3', 0.65]} />
-			<ambientLight intensity={0.4} />
-			<directionalLight position={[22, 42, 26]} intensity={1.15} />
-			<directionalLight position={[-18, 22, -16]} intensity={0.38} />
+			<color attach="background" args={[theme.bg]} />
+			<fog attach="fog" args={[theme.fog, fogRange[0], fogRange[1]]} />
+			<hemisphereLight args={[theme.isDark ? '#8ba4d0' : '#ffffff', theme.isDark ? '#1a1d24' : '#b8cbb3', theme.hemiIntensity]} />
+			<ambientLight intensity={theme.ambientIntensity} />
+			<directionalLight position={[22, 42, 26]} intensity={theme.keyLightIntensity} />
+			<directionalLight position={[-18, 22, -16]} intensity={theme.fillLightIntensity} />
 
-			<ParkingGround layout3D={layout3D} />
+			<ParkingGround layout3D={layout3D} theme={theme} />
 			<ParkingProps layout3D={layout3D} />
 			<ParkingSpaces
 				layout3D={layout3D}
 				occupiedSet={occupiedSet}
 				assignedCarBySpaceId={assignedCarBySpaceId}
 				activeCarIndex={activeCarIndex}
+				theme={theme}
 				onSelectSpace={onSelectSpace}
 			/>
 			<ParkingCars
@@ -92,12 +114,17 @@ export default function ParkingScene({
 				occupiedSet={occupiedSet}
 				assignedCarBySpaceId={assignedCarBySpaceId}
 				activeCarIndex={activeCarIndex}
+				theme={theme}
 			/>
 			<ParkingLabels
 				layout3D={layout3D}
 				assignedCarBySpaceId={assignedCarBySpaceId}
 				activeCarIndex={activeCarIndex}
+				theme={theme}
 			/>
+			{activeSelectedSlots.map((slot) => (
+				<ParkingSelectionBeacon key={slot.postId} slot={slot} theme={theme} />
+			))}
 			<ParkingCamera layout3D={layout3D} action={cameraAction} />
 		</>
 	);

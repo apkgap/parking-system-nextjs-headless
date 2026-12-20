@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { getSpaceCode, type ParkingLayout } from '@/features/booking/parkingMapUtils';
 import type {
 	Parking3DAisle,
@@ -249,4 +250,27 @@ export function getSlotFocusCamera(slot: Parking3DSlot): {
 		position: [slot.x + 5.2, 6.2, slot.z + forwardZ * 8.2],
 		target: [slot.x, 0.5, slot.z],
 	};
+}
+
+export function buildSlotEntryCurve(
+	slot: Parking3DSlot,
+	bounds: Parking3DLayout['bounds']
+): { curve: THREE.CatmullRomCurve3; length: number } {
+	const aisleZ = slot.z + slot.aisleDirection * (SLOT_LENGTH / 2 + DRIVE_AISLE_WIDTH / 2);
+	const slotMouthZ = slot.z + slot.aisleDirection * (SLOT_LENGTH / 2 + 0.55);
+	const roomLeft = slot.x - bounds.minX;
+	const approachSign = roomLeft >= 8 ? -1 : 1;
+	const runDistance = Math.min(10.5, Math.max(5.5, approachSign < 0 ? roomLeft - 1.5 : bounds.maxX - slot.x - 1.5));
+	const startX = slot.x + approachSign * runDistance;
+	const curveEntryX = slot.x + approachSign * 2.1;
+
+	const points = [
+		new THREE.Vector3(startX, 0.12, aisleZ),
+		new THREE.Vector3(curveEntryX, 0.12, aisleZ),
+		new THREE.Vector3(slot.x, 0.12, slotMouthZ),
+		new THREE.Vector3(slot.x, 0.12, slot.z),
+	];
+
+	const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.45);
+	return { curve, length: curve.getLength() };
 }

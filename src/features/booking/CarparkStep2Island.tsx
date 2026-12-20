@@ -57,11 +57,6 @@ interface AvailabilityResponse {
 
 const MOBILE_BREAKPOINT = 1024;
 
-function getIsMobileViewport(): boolean {
-	if (typeof window === 'undefined') return false;
-	return window.innerWidth < MOBILE_BREAKPOINT;
-}
-
 function formatBookingDate(date: string): string {
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
 	return new Intl.DateTimeFormat('th-TH', {
@@ -88,7 +83,7 @@ export default function CarparkStep2Island({
 	const [expandedCarIndex, setExpandedCarIndex] = useState<number | null>(0);
 	const [sheetCarIndex, setSheetCarIndex] = useState<number | null>(null);
 	const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null);
-	const [isMobile, setIsMobile] = useState(getIsMobileViewport);
+	const [isMobile, setIsMobile] = useState(false);
 	const [displayMode, setDisplayMode] = useState<'map' | 'list' | '3d'>('3d');
 	const [checking, setChecking] = useState(true);
 	const [hasChecked, setHasChecked] = useState(false);
@@ -100,6 +95,7 @@ export default function CarparkStep2Island({
 
 	useEffect(() => {
 		const handleResize = () => setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
+		handleResize();
 		window.addEventListener('resize', handleResize);
 		return () => window.removeEventListener('resize', handleResize);
 	}, []);
@@ -171,8 +167,9 @@ export default function CarparkStep2Island({
 	}, [config.customRestUrl, session.startDate, session.startTime, session.endDate, session.endTime, session.location]);
 
 	useEffect(() => {
+		if (!hydrated) return;
 		loadAvailability();
-	}, [loadAvailability]);
+	}, [hydrated, loadAvailability]);
 
 	const filteredSpaces = useMemo(
 		() => filterSpacesByLocation(spaces, session.location),
@@ -449,10 +446,10 @@ export default function CarparkStep2Island({
 						<div id="okp-step2-schedule-info" className="okp-step2__schedule-info">
 							<div id="okp-step2-dates" className="okp-step2__dates">
 								<span id="okp-step2-date-in">
-									วันที่จอด: {formatBookingDate(session.startDate)} {session.startTime}
+									วันที่จอด: {hydrated ? `${formatBookingDate(session.startDate)} ${session.startTime}` : 'กำลังโหลด...'}
 								</span>
 								<span id="okp-step2-date-out">
-									วันที่รับรถ: {formatBookingDate(session.endDate)} {session.endTime}
+									วันที่รับรถ: {hydrated ? `${formatBookingDate(session.endDate)} ${session.endTime}` : 'กำลังโหลด...'}
 								</span>
 							</div>
 							<div id="okp-step2-airport" className="okp-step2__airport">

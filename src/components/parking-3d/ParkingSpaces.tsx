@@ -4,14 +4,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ThreeEvent, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { ParkingSpaceItem } from '@/features/booking/parkingMapUtils';
-import { FIGMA_COLORS, SLOT_LENGTH, SLOT_WIDTH } from './parkingCoordinates';
+import { SLOT_LENGTH, SLOT_WIDTH } from './parkingCoordinates';
 import type { Parking3DLayout, Parking3DSlot } from './parkingTypes';
+import type { ParkingThemePalette } from './useParkingTheme';
 
 interface ParkingSpacesProps {
 	layout3D: Parking3DLayout;
 	occupiedSet: Set<number>;
 	assignedCarBySpaceId: Map<number, number>;
 	activeCarIndex: number;
+	theme: ParkingThemePalette;
 	onSelectSpace: (space: ParkingSpaceItem, slot3D: Parking3DSlot) => void;
 }
 
@@ -22,6 +24,7 @@ export default function ParkingSpaces({
 	occupiedSet,
 	assignedCarBySpaceId,
 	activeCarIndex,
+	theme,
 	onSelectSpace,
 }: ParkingSpacesProps) {
 	const { invalidate } = useThree();
@@ -47,9 +50,9 @@ export default function ParkingSpaces({
 	const borderMaterial = useMemo(
 		() =>
 			new THREE.MeshBasicMaterial({
-				color: FIGMA_COLORS.marking,
+				color: theme.marking,
 			}),
-		[]
+		[theme.marking]
 	);
 
 	useEffect(() => {
@@ -57,9 +60,14 @@ export default function ParkingSpaces({
 			slotGeometry.dispose();
 			borderGeometry.dispose();
 			slotMaterial.dispose();
+		};
+	}, [slotGeometry, borderGeometry, slotMaterial]);
+
+	useEffect(() => {
+		return () => {
 			borderMaterial.dispose();
 		};
-	}, [slotGeometry, borderGeometry, slotMaterial, borderMaterial]);
+	}, [borderMaterial]);
 
 	useEffect(() => {
 		const mesh = meshRef.current;
@@ -83,15 +91,15 @@ export default function ParkingSpaces({
 			const isSelectedOther = assignedIdx !== undefined && assignedIdx !== activeCarIndex;
 
 			if (isOccupied) {
-				colorTmp.set(FIGMA_COLORS.occupied);
+				colorTmp.set(theme.slotOccupied);
 			} else if (isSelectedActive) {
-				colorTmp.set(FIGMA_COLORS.selectedActive);
+				colorTmp.set(theme.slotSelectedActive);
 			} else if (isSelectedOther) {
-				colorTmp.set(FIGMA_COLORS.selectedOther);
+				colorTmp.set(theme.slotSelectedOther);
 			} else if (hoveredIndex === i) {
-				colorTmp.set(FIGMA_COLORS.availableHover);
+				colorTmp.set(theme.slotAvailableHover);
 			} else {
-				colorTmp.set(FIGMA_COLORS.available);
+				colorTmp.set(theme.slotAvailable);
 			}
 			mesh.setColorAt(i, colorTmp);
 		});
@@ -100,7 +108,7 @@ export default function ParkingSpaces({
 		if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 		border.instanceMatrix.needsUpdate = true;
 		invalidate();
-	}, [layout3D.slots, occupiedSet, assignedCarBySpaceId, activeCarIndex, hoveredIndex, dummy, colorTmp, invalidate]);
+	}, [layout3D.slots, occupiedSet, assignedCarBySpaceId, activeCarIndex, hoveredIndex, theme, dummy, colorTmp, invalidate]);
 
 	useEffect(() => {
 		if (hoveredIndex === null) {

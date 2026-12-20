@@ -42,6 +42,7 @@ export default function ParkingCamera({ layout3D, action }: ParkingCameraProps) 
 	});
 
 	const tmpDir = useMemo(() => new THREE.Vector3(), []);
+	const didMountRef = useRef(false);
 	const reducedMotion = useMemo(
 		() =>
 			typeof window !== 'undefined' &&
@@ -76,11 +77,16 @@ export default function ParkingCamera({ layout3D, action }: ParkingCameraProps) 
 		const overview = getOverviewCamera(layout3D.bounds, aspect);
 		const controls = controlsRef.current;
 		if (!controls) return;
-		animRef.current.active = false;
-		camera.position.set(...overview.position);
-		controls.target.set(...overview.target);
-		controls.update();
-		invalidate();
+		if (!didMountRef.current) {
+			didMountRef.current = true;
+			animRef.current.active = false;
+			camera.position.set(...overview.position);
+			controls.target.set(...overview.target);
+			controls.update();
+			invalidate();
+			return;
+		}
+		startFlyTo(overview.position, overview.target, 0.85);
 	}, [layout3D.bounds.width, layout3D.bounds.depth]);
 
 	useEffect(() => {

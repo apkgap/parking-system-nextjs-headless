@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { wpRest } from '../../lib/wp/api';
 import { getWpConfig } from '../../lib/wp/config';
@@ -32,11 +32,12 @@ interface CarrentBookingResponse {
 export default function CarrentBookingIsland({ packages }: CarrentBookingIslandProps) {
 	const router = useRouter();
 	const config = getWpConfig();
-	const selectedPkg = useMemo(() => {
-		if (typeof window === 'undefined') return packages[0] || null;
+	const [selectedPkg, setSelectedPkg] = useState<RentalPackageItem | null>(packages[0] || null);
+
+	useEffect(() => {
 		const params = new URLSearchParams(window.location.search);
 		const pkgId = Number(params.get('package') || 0);
-		return packages.find((p) => p.databaseId === pkgId) || packages[0] || null;
+		setSelectedPkg(packages.find((p) => p.databaseId === pkgId) || packages[0] || null);
 	}, [packages]);
 
 	const [departDate, setDepartDate] = useState('');

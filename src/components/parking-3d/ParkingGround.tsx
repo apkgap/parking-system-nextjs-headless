@@ -1,16 +1,17 @@
 'use client';
 
 import { useMemo } from 'react';
-import { FIGMA_COLORS } from './parkingCoordinates';
 import type { Parking3DLayout } from './parkingTypes';
+import type { ParkingThemePalette } from './useParkingTheme';
 
 interface ParkingGroundProps {
 	layout3D: Parking3DLayout;
+	theme: ParkingThemePalette;
 }
 
-export default function ParkingGround({ layout3D }: ParkingGroundProps) {
-	const baseWidth = Math.max(layout3D.bounds.width + 18, 40);
-	const baseDepth = Math.max(layout3D.bounds.depth + 18, 30);
+export default function ParkingGround({ layout3D, theme }: ParkingGroundProps) {
+	const baseWidth = Math.max(layout3D.bounds.width + 60, 80);
+	const baseDepth = Math.max(layout3D.bounds.depth + 60, 60);
 
 	const dashes = useMemo(() => {
 		const list: Array<{ key: string; x: number; z: number }> = [];
@@ -29,7 +30,7 @@ export default function ParkingGround({ layout3D }: ParkingGroundProps) {
 		<group name="okp-parking-ground">
 			<mesh position={[0, -0.24, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
 				<planeGeometry args={[baseWidth, baseDepth]} />
-				<meshStandardMaterial color="#edf1f6" roughness={0.95} metalness={0} />
+				<meshStandardMaterial color={theme.apron} roughness={0.95} metalness={0} />
 			</mesh>
 
 			{layout3D.grounds.map((g) => {
@@ -41,15 +42,15 @@ export default function ParkingGround({ layout3D }: ParkingGroundProps) {
 					<group key={g.id}>
 						<mesh position={[cx, -0.14, cz]} receiveShadow>
 							<boxGeometry args={[w, 0.08, d]} />
-							<meshStandardMaterial color={FIGMA_COLORS.ground} roughness={0.92} metalness={0} />
+							<meshStandardMaterial color={theme.ground} roughness={0.92} metalness={0} />
 						</mesh>
 						<mesh position={[cx, -0.08, cz]} receiveShadow>
 							<boxGeometry args={[w - 1.2, 0.06, d - 1.2]} />
-							<meshStandardMaterial color="#cbd5e1" roughness={0.85} metalness={0} />
+							<meshStandardMaterial color={theme.curb} roughness={0.85} metalness={0} />
 						</mesh>
 						<mesh position={[cx, -0.03, cz]} receiveShadow>
 							<boxGeometry args={[w - 1.9, 0.04, d - 1.9]} />
-							<meshStandardMaterial color={FIGMA_COLORS.road} roughness={0.88} metalness={0.02} />
+							<meshStandardMaterial color={theme.road} roughness={0.88} metalness={0.02} />
 						</mesh>
 					</group>
 				);
@@ -58,7 +59,7 @@ export default function ParkingGround({ layout3D }: ParkingGroundProps) {
 			{dashes.map((dash) => (
 				<mesh key={dash.key} position={[dash.x, 0.02, dash.z]} rotation={[-Math.PI / 2, 0, 0]}>
 					<planeGeometry args={[1.6, 0.14]} />
-					<meshBasicMaterial color={FIGMA_COLORS.marking} />
+					<meshBasicMaterial color={theme.marking} />
 				</mesh>
 			))}
 		</group>
