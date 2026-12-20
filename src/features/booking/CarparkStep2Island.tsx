@@ -277,10 +277,19 @@ export default function CarparkStep2Island({
 		}
 	};
 
+	const findNextUnassignedIndex = (slots: CarSlot[], fromIdx: number): number => {
+		for (let offset = 1; offset <= slots.length; offset++) {
+			const idx = (fromIdx + offset) % slots.length;
+			if (!slots[idx].space) return idx;
+		}
+		return -1;
+	};
+
 	const confirmDraft = useCallback(() => {
 		if (!draft) return;
 		const confirmedIdx = draft.carIndex;
 		const confirmedSpace = draft.candidateSpace;
+		const wasMovingExisting = Boolean(draft.previousSpace);
 		const nextSlotsSnapshot: CarSlot[] = session.carSlots.map((c, idx) =>
 			idx === confirmedIdx ? { ...c, space: confirmedSpace } : c
 		);
@@ -288,12 +297,15 @@ export default function CarparkStep2Island({
 		setDraft(null);
 		setMovingCarIndex(null);
 
-		const nextUnassigned = nextSlotsSnapshot.findIndex((c) => !c.space);
+		const nextUnassigned = findNextUnassignedIndex(nextSlotsSnapshot, confirmedIdx);
 		if (nextUnassigned !== -1) {
 			setActiveCarIndex(nextUnassigned);
 			setExpandedCarIndex(nextUnassigned);
 			eventSeqRef.current += 1;
 			setRowOverviewRequest({ spaceId: Number(confirmedSpace.parking_post_id), seq: eventSeqRef.current });
+		} else if (wasMovingExisting) {
+			setActiveCarIndex(confirmedIdx);
+			setExpandedCarIndex(confirmedIdx);
 		} else {
 			const firstMissingPlate = nextSlotsSnapshot.find((c) => !isValidLicensePlate(c.licensePlate));
 			const focusCar = firstMissingPlate?.carIndex ?? confirmedIdx;
@@ -669,7 +681,7 @@ export default function CarparkStep2Island({
 
 					{draft && (() => {
 						const afterSlots = displayedCarSlots;
-						const nextUnassignedIdx = afterSlots.findIndex((c) => !c.space);
+						const nextUnassignedIdx = findNextUnassignedIndex(afterSlots, draft.carIndex);
 						const isMovingExisting = Boolean(draft.previousSpace);
 						const confirmLabel =
 							nextUnassignedIdx !== -1
@@ -911,11 +923,16 @@ export default function CarparkStep2Island({
 										return (
 											<button
 												id={`okp-list-space-${postId}`}
-												className={`okp-step2__list-row ${selected ? 'is-selected-active' : 'is-available'}`}
+												className={`okp-step2__list-row ${
+													selected
+														? selectedForOther
+															? 'is-selected-other'
+															: 'is-selected-active'
+														: 'is-available'
+												}`}
 												key={postId}
 												type="button"
-												aria-pressed={selected}
-												disabled={selectedForOther}
+												aria-pressed={selected && !selectedForOther}
 												onClick={() => handleSelectSpace(space)}
 											>
 												<span className="okp-step2__list-icon">
