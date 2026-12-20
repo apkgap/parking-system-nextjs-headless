@@ -269,19 +269,36 @@ export function createLabelTexture(
 	code: string,
 	isSelected: boolean,
 	defaultColor = '#0f2d52',
-	selectedColor = '#ffffff'
+	selectedColor = '#ffffff',
+	carNumber?: number
 ): THREE.CanvasTexture {
 	const canvas = document.createElement('canvas');
-	canvas.width = 128;
+	canvas.width = 160;
 	canvas.height = 64;
 	const ctx = canvas.getContext('2d');
 	if (ctx) {
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		ctx.fillStyle = isSelected ? selectedColor : defaultColor;
-		ctx.font = 'bold 34px Inter, Arial, sans-serif';
-		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
-		ctx.fillText(code, canvas.width / 2, canvas.height / 2);
+		if (carNumber !== undefined) {
+			ctx.font = 'bold 30px Inter, Arial, sans-serif';
+			ctx.textAlign = 'right';
+			ctx.fillText(code, 98, canvas.height / 2);
+
+			ctx.fillStyle = isSelected ? '#ffffff' : '#c81032';
+			ctx.beginPath();
+			ctx.roundRect(106, 16, 44, 32, 8);
+			ctx.fill();
+
+			ctx.fillStyle = isSelected ? '#c81032' : '#ffffff';
+			ctx.font = 'bold 20px Inter, Arial, sans-serif';
+			ctx.textAlign = 'center';
+			ctx.fillText(`#${carNumber}`, 128, canvas.height / 2 + 1);
+		} else {
+			ctx.font = 'bold 34px Inter, Arial, sans-serif';
+			ctx.textAlign = 'center';
+			ctx.fillText(code, canvas.width / 2, canvas.height / 2);
+		}
 	}
 	const tex = new THREE.CanvasTexture(canvas);
 	tex.colorSpace = THREE.SRGBColorSpace;

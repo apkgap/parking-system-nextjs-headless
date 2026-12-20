@@ -29,7 +29,9 @@ export default function Parking3DView({
 	selectedAreaRowYs,
 	focusRequest,
 	lastMoveRequest,
+	rowOverviewRequest,
 	onSelectSpace,
+	onArrival,
 }: Parking3DViewProps) {
 	const [webglOk, setWebglOk] = useState(true);
 	const [contextLost, setContextLost] = useState(false);
@@ -82,6 +84,16 @@ export default function Parking3DView({
 		},
 		[]
 	);
+
+	useEffect(() => {
+		if (!rowOverviewRequest || !rowOverviewRequest.spaceId) return;
+		const slot3D = layout3D.slots.find((s) => s.postId === rowOverviewRequest.spaceId);
+		if (!slot3D) {
+			triggerCamera('overview');
+			return;
+		}
+		triggerCamera('row-overview', slot3D);
+	}, [rowOverviewRequest?.seq]);
 
 	useEffect(() => {
 		if (!focusRequest || !focusRequest.spaceId) return;
@@ -141,6 +153,7 @@ export default function Parking3DView({
 						lastMoveRequest={lastMoveRequest}
 						cameraAction={cameraAction}
 						onSelectSpace={handleSelect3D}
+						onArrival={onArrival}
 						onContextLost={() => setContextLost(true)}
 						onSceneReady={(s) => {
 							sceneRef.current = s;

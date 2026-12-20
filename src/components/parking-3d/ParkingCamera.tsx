@@ -9,7 +9,7 @@ import { getOverviewCamera, getSlotFocusCamera } from './parkingCoordinates';
 import type { Parking3DLayout, Parking3DSlot } from './parkingTypes';
 
 export interface CameraAction {
-	type: 'overview' | 'zoom-in' | 'zoom-out' | 'focus';
+	type: 'overview' | 'row-overview' | 'zoom-in' | 'zoom-out' | 'focus';
 	slot?: Parking3DSlot;
 	approachSign?: 1 | -1;
 	seq: number;
@@ -119,6 +119,39 @@ export default function ParkingCamera({ layout3D, action }: ParkingCameraProps) 
 		if (action.type === 'overview') {
 			const overview = getOverviewCamera(layout3D.bounds, aspect);
 			startFlyTo(overview.position, overview.target, 0.85);
+		} else if (action.type === 'row-overview' && action.slot) {
+			const targetGround = layout3D.grounds.find(
+				(g) => action.slot!.z >= g.zMin - 2 && action.slot!.z <= g.zMax + 2
+			);
+			if (targetGround) {
+				const w = Math.min(targetGround.xMax - targetGround.xMin, 32);
+				const d = targetGround.zMax - targetGround.zMin + 6;
+				const rowCenterZ = (targetGround.zMin + targetGround.zMax) / 2;
+				const rowBounds = {
+					minX: action.slot.x - w / 2,
+					maxX: action.slot.x + w / 2,
+					minZ: rowCenterZ - d / 2,
+					maxZ: rowCenterZ + d / 2,
+					width: w,
+					depth: d,
+					centerX: action.slot.x,
+					centerZ: rowCenterZ,
+				};
+				const rowCam = getOverviewCamera(rowBounds, aspect);
+				const clampedCenterX = THREE.MathUtils.clamp(
+					action.slot.x,
+					layout3D.bounds.minX + w * 0.35,
+					layout3D.bounds.maxX - w * 0.35
+				);
+				startFlyTo(
+					[clampedCenterX, rowCam.position[1] * 0.88, rowCenterZ + rowCam.position[2] * 0.82],
+					[clampedCenterX, 0, rowCenterZ],
+					0.82
+				);
+			} else {
+				const overview = getOverviewCamera(layout3D.bounds, aspect);
+				startFlyTo(overview.position, overview.target, 0.85);
+			}
 		} else if (action.type === 'focus' && action.slot) {
 			const sign: 1 | -1 = action.approachSign ?? 1;
 			const focus = getSlotFocusCamera(action.slot, sign);

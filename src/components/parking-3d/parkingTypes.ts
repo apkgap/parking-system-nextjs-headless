@@ -66,7 +66,9 @@ export interface Parking3DViewProps {
 	selectedAreaRowYs: Set<number> | null;
 	focusRequest?: Parking3DSpaceEvent | null;
 	lastMoveRequest?: Parking3DSpaceEvent | null;
+	rowOverviewRequest?: Parking3DSpaceEvent | null;
 	onSelectSpace: (space: ParkingSpaceItem) => void;
+	onArrival?: (spaceId: number) => void;
 }
 
 export interface Parking3DPerf {

@@ -28,6 +28,7 @@ import {
 	validateCarSlotsForStep2,
 	type CarSlot,
 	type ParkingSpaceItem,
+	type SelectedSpaceRef,
 } from './parkingMapUtils';
 import {
 	getDefaultCarparkSession,
@@ -53,6 +54,13 @@ interface AvailabilityResponse {
 	success?: boolean;
 	data?: Array<{ id: number | string }>;
 	message?: string;
+}
+
+interface Step2SelectionDraft {
+	carIndex: number;
+	previousSpace: SelectedSpaceRef | null;
+	candidateSpace: SelectedSpaceRef;
+	arrived: boolean;
 }
 
 const MOBILE_BREAKPOINT = 1024;
@@ -83,8 +91,10 @@ export default function CarparkStep2Island({
 	const [expandedCarIndex, setExpandedCarIndex] = useState<number | null>(0);
 	const [sheetCarIndex, setSheetCarIndex] = useState<number | null>(null);
 	const [movingCarIndex, setMovingCarIndex] = useState<number | null>(null);
+	const [draft, setDraft] = useState<Step2SelectionDraft | null>(null);
 	const [focusRequest, setFocusRequest] = useState<{ spaceId: number; seq: number } | null>(null);
 	const [lastMoveRequest, setLastMoveRequest] = useState<{ spaceId: number; seq: number } | null>(null);
+	const [rowOverviewRequest, setRowOverviewRequest] = useState<{ spaceId: number; seq: number } | null>(null);
 	const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null);
 	const [isMobile, setIsMobile] = useState(false);
 	const [displayMode, setDisplayMode] = useState<'map' | 'list' | '3d'>('3d');
@@ -201,15 +211,22 @@ export default function CarparkStep2Island({
 
 	const occupiedSet = useMemo(() => new Set(occupiedIds.map(Number)), [occupiedIds]);
 
+	const displayedCarSlots = useMemo(() => {
+		if (!draft) return session.carSlots;
+		return session.carSlots.map((c, idx) =>
+			idx === draft.carIndex ? { ...c, space: draft.candidateSpace } : c
+		);
+	}, [session.carSlots, draft]);
+
 	const assignedCarBySpaceId = useMemo(() => {
 		const map = new Map<number, number>();
-		session.carSlots.forEach((car) => {
+		displayedCarSlots.forEach((car) => {
 			if (car.space?.parking_post_id) {
 				map.set(Number(car.space.parking_post_id), car.carIndex);
 			}
 		});
 		return map;
-	}, [session.carSlots]);
+	}, [displayedCarSlots]);
 
 	const stats = useMemo(() => {
 		const total = filteredSpaces.length;
@@ -247,13 +264,8 @@ export default function CarparkStep2Island({
 				? `กรอกทะเบียนรถคันที่ ${step2Validation.carIndex + 1}`
 				: '';
 
-	const findNextActiveIndex = (slots: CarSlot[], fallbackIdx: number): number => {
-		const firstUnassigned = slots.findIndex((c) => !c.space);
-		if (firstUnassigned !== -1) return firstUnassigned;
-		return Math.min(Math.max(0, fallbackIdx), Math.max(0, slots.length - 1));
-	};
-
 	const activateCar = (carIdx: number, shouldFocusCamera = true) => {
+		setDraft(null);
 		setActiveCarIndex(carIdx);
 		setExpandedCarIndex(carIdx);
 		if (shouldFocusCamera) {
@@ -265,12 +277,79 @@ export default function CarparkStep2Island({
 		}
 	};
 
+	const confirmDraft = useCallback(() => {
+		if (!draft) return;
+		const confirmedIdx = draft.carIndex;
+		const confirmedSpace = draft.candidateSpace;
+		const nextSlotsSnapshot: CarSlot[] = session.carSlots.map((c, idx) =>
+			idx === confirmedIdx ? { ...c, space: confirmedSpace } : c
+		);
+		setSession((prev) => ({ ...prev, carSlots: nextSlotsSnapshot }));
+		setDraft(null);
+		setMovingCarIndex(null);
+
+		const nextUnassigned = nextSlotsSnapshot.findIndex((c) => !c.space);
+		if (nextUnassigned !== -1) {
+			setActiveCarIndex(nextUnassigned);
+			setExpandedCarIndex(nextUnassigned);
+			eventSeqRef.current += 1;
+			setRowOverviewRequest({ spaceId: Number(confirmedSpace.parking_post_id), seq: eventSeqRef.current });
+		} else {
+			const firstMissingPlate = nextSlotsSnapshot.find((c) => !isValidLicensePlate(c.licensePlate));
+			const focusCar = firstMissingPlate?.carIndex ?? confirmedIdx;
+			setActiveCarIndex(focusCar);
+			setExpandedCarIndex(focusCar);
+			if (isMobile && firstMissingPlate) {
+				setSheetCarIndex(focusCar);
+			}
+		}
+	}, [draft, session.carSlots, isMobile]);
+
+	const cancelDraft = useCallback(() => {
+		if (!draft) return;
+		const prevIdx = draft.carIndex;
+		setDraft(null);
+		setActiveCarIndex(prevIdx);
+		setExpandedCarIndex(prevIdx);
+		const prevPostId = Number(draft.previousSpace?.parking_post_id || 0);
+		if (prevPostId > 0) {
+			eventSeqRef.current += 1;
+			setFocusRequest({ spaceId: prevPostId, seq: eventSeqRef.current });
+		}
+	}, [draft]);
+
+	const handleArrival = useCallback((spaceId: number) => {
+		setDraft((prev) =>
+			prev && Number(prev.candidateSpace.parking_post_id) === spaceId
+				? { ...prev, arrived: true }
+				: prev
+		);
+	}, []);
+
+	useEffect(() => {
+		if (!draft) return;
+		const onKeyDown = (e: KeyboardEvent) => {
+			const tag = (e.target as HTMLElement | null)?.tagName;
+			if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				cancelDraft();
+			} else if (e.key === 'Enter' && tag !== 'BUTTON') {
+				e.preventDefault();
+				confirmDraft();
+			}
+		};
+		window.addEventListener('keydown', onKeyDown);
+		return () => window.removeEventListener('keydown', onKeyDown);
+	}, [draft, cancelDraft, confirmDraft]);
+
 	const handleSelectSpace = (space: ParkingSpaceItem) => {
 		const postId = Number(space.id);
 		if (occupiedSet.has(postId)) return;
 
 		const existingCarIdx = assignedCarBySpaceId.get(postId);
 		if (existingCarIdx !== undefined) {
+			if (draft && draft.carIndex === existingCarIdx) return;
 			// Clicking/tapping any own car switches to it on Desktop, or opens its action Bottom Sheet on Mobile
 			setMovingCarIndex(null);
 			activateCar(existingCarIdx, !isMobile);
@@ -280,39 +359,31 @@ export default function CarparkStep2Island({
 			return;
 		}
 
-		const targetCarIdx = movingCarIndex ?? activeCarIndex;
+		const targetCarIdx = draft?.carIndex ?? movingCarIndex ?? activeCarIndex;
 		const code = getSpaceCode(space);
-		const nextSlotsSnapshot: CarSlot[] = session.carSlots.map((c, idx) =>
-			idx === targetCarIdx
-				? {
-						...c,
-						space: {
-							id: space.id,
-							parking_post_id: space.id,
-							parking_id: space.parking_id || space.title || '',
-							title: code,
-						},
-					}
-				: c
-		);
-		setSession((prev) => ({ ...prev, carSlots: nextSlotsSnapshot }));
+		const candidateSpace: SelectedSpaceRef = {
+			id: space.id,
+			parking_post_id: space.id,
+			parking_id: space.parking_id || space.title || '',
+			title: code,
+		};
+		const previousSpace =
+			draft?.carIndex === targetCarIdx
+				? draft.previousSpace
+				: session.carSlots[targetCarIdx]?.space || null;
+
+		setDraft({
+			carIndex: targetCarIdx,
+			previousSpace,
+			candidateSpace,
+			arrived: displayMode !== '3d',
+		});
+		setActiveCarIndex(targetCarIdx);
+		setExpandedCarIndex(targetCarIdx);
+		setMovingCarIndex(null);
 
 		eventSeqRef.current += 1;
 		setLastMoveRequest({ spaceId: postId, seq: eventSeqRef.current });
-		setMovingCarIndex(null);
-
-		const nextIdx = findNextActiveIndex(nextSlotsSnapshot, targetCarIdx);
-		setActiveCarIndex(nextIdx);
-		const selectionComplete = nextSlotsSnapshot.every((c) => Boolean(c.space));
-		const firstMissingPlate = selectionComplete
-			? nextSlotsSnapshot.find((c) => !isValidLicensePlate(c.licensePlate))
-			: undefined;
-		const focusCar = firstMissingPlate?.carIndex ?? nextIdx;
-		setActiveCarIndex(focusCar);
-		setExpandedCarIndex(focusCar);
-		if (isMobile && selectionComplete && movingCarIndex === null) {
-			setSheetCarIndex(focusCar);
-		}
 	};
 
 	const updateLicensePlate = (carIdx: number, plate: string) => {
@@ -331,6 +402,7 @@ export default function CarparkStep2Island({
 				idx === carIdx ? { ...c, space: null } : c
 			),
 		}));
+		setDraft(null);
 		setMovingCarIndex(null);
 		setSheetCarIndex(null);
 		setActiveCarIndex(carIdx);
@@ -338,6 +410,7 @@ export default function CarparkStep2Island({
 	};
 
 	const handleChangeSlotForCar = (carIdx: number) => {
+		setDraft(null);
 		setActiveCarIndex(carIdx);
 		setExpandedCarIndex(carIdx);
 		setMovingCarIndex(carIdx);
@@ -347,7 +420,7 @@ export default function CarparkStep2Island({
 	};
 
 	const handleNext = () => {
-		if (!step2Validation.valid) return;
+		if (draft || !step2Validation.valid) return;
 		saveCarparkSession(session);
 		router.push(nextHref);
 	};
@@ -594,7 +667,61 @@ export default function CarparkStep2Island({
 						</div>
 					)}
 
-					{movingCarIndex !== null && session.carSlots[movingCarIndex] && (
+					{draft && (() => {
+						const afterSlots = displayedCarSlots;
+						const nextUnassignedIdx = afterSlots.findIndex((c) => !c.space);
+						const isMovingExisting = Boolean(draft.previousSpace);
+						const confirmLabel =
+							nextUnassignedIdx !== -1
+								? `ยืนยันช่อง ${draft.candidateSpace.title.toUpperCase()} → คันที่ ${nextUnassignedIdx + 1}`
+								: isMovingExisting
+									? `ยืนยันย้ายไป ${draft.candidateSpace.title.toUpperCase()}`
+									: `ยืนยันช่อง ${draft.candidateSpace.title.toUpperCase()} (ครบ ${totalVehicles}/${totalVehicles})`;
+						return (
+							<div
+								id="okp-step2-confirm-bar"
+								className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-primary/50 bg-card px-4 py-3 text-xs shadow-sm"
+								role="status"
+								aria-live="polite"
+							>
+								<div className="flex flex-wrap items-center gap-2">
+									<strong className="font-semibold text-foreground">
+										รถคันที่ {draft.carIndex + 1} · {draft.candidateSpace.title.toUpperCase()}
+									</strong>
+									<span
+										id="okp-step2-confirm-status"
+										className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+											draft.arrived
+												? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+												: 'bg-accent text-[var(--primary-text)]'
+										}`}
+									>
+										{draft.arrived ? '✓ จอดเข้าซองแล้ว' : 'กำลังถอยเข้าซอง…'}
+									</span>
+								</div>
+								<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+									<button
+										id="okp-step2-confirm-cancel"
+										className="h-9 flex-1 cursor-pointer rounded-lg border border-border bg-secondary px-3.5 text-xs font-medium text-foreground hover:bg-accent sm:flex-none"
+										type="button"
+										onClick={cancelDraft}
+									>
+										{isMovingExisting ? 'ยกเลิก' : 'เลือกช่องใหม่'}
+									</button>
+									<button
+										id="okp-step2-confirm-ok"
+										className="h-9 flex-1 cursor-pointer rounded-lg border-0 bg-primary px-4 text-xs font-semibold text-primary-foreground hover:brightness-95 sm:flex-none"
+										type="button"
+										onClick={confirmDraft}
+									>
+										{confirmLabel}
+									</button>
+								</div>
+							</div>
+						);
+					})()}
+
+					{!draft && movingCarIndex !== null && session.carSlots[movingCarIndex] && (
 						<div
 							id="okp-step2-move-banner"
 							className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-accent px-4 py-2.5 text-xs font-medium text-foreground"
@@ -660,7 +787,9 @@ export default function CarparkStep2Island({
 							}
 							focusRequest={focusRequest}
 							lastMoveRequest={lastMoveRequest}
+							rowOverviewRequest={rowOverviewRequest}
 							onSelectSpace={handleSelectSpace}
+							onArrival={handleArrival}
 						/>
 					) : displayMode === 'map' ? (
 						<div id="okp-step2-map-view" className="okp-step2__map-frame">
@@ -829,8 +958,9 @@ export default function CarparkStep2Island({
 						</summary>
 
 						<div id="okp-step2-car-list" className="okp-step2__car-list">
-							{session.carSlots.map((car) => {
+							{displayedCarSlots.map((car) => {
 								const isActive = car.carIndex === activeCarIndex;
+								const isDrafting = draft?.carIndex === car.carIndex;
 								const carNum = car.carIndex + 1;
 								const isExpanded = expandedCarIndex === car.carIndex;
 								const panelId = `okp-step2-car-details-${car.carIndex}`;
@@ -858,6 +988,11 @@ export default function CarparkStep2Island({
 												<span>
 													<Car size={17} aria-hidden="true" />
 													รถคันที่ {carNum}
+													{isDrafting && (
+														<em className="ml-1 rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold not-italic text-[var(--primary-text)]">
+															รอยืนยัน
+														</em>
+													)}
 												</span>
 												{car.space && <strong>{car.space.title.toUpperCase()}</strong>}
 												<ChevronDown className="okp-step2__car-chevron" size={20} aria-hidden="true" />
@@ -933,7 +1068,7 @@ export default function CarparkStep2Island({
 								id="okp-step2-next-btn"
 								className="okp-step2__next"
 								type="button"
-								disabled={checking || Boolean(loadError) || !step2Validation.valid}
+								disabled={checking || Boolean(loadError) || Boolean(draft) || !step2Validation.valid}
 								onClick={handleNext}
 							>
 								{checking ? 'กำลังตรวจสอบ…' : 'ถัดไป'}
@@ -1016,7 +1151,7 @@ export default function CarparkStep2Island({
 					id="okp-step2-mobile-next"
 					className="okp-step2__next"
 					type="button"
-					disabled={checking || Boolean(loadError) || !step2Validation.valid}
+					disabled={checking || Boolean(loadError) || Boolean(draft) || !step2Validation.valid}
 					onClick={handleNext}
 				>
 					{checking ? 'กำลังตรวจ…' : 'ถัดไป'}

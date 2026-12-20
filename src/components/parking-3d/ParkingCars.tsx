@@ -27,6 +27,7 @@ interface ParkingCarsProps {
 	lastMoveRequest?: Parking3DSpaceEvent | null;
 	theme: ParkingThemePalette;
 	onSelectSpace?: (space: ParkingSpaceItem, slot3D: Parking3DSlot) => void;
+	onArrival?: (spaceId: number) => void;
 }
 
 const WHEEL_POSITIONS: Array<{ x: number; z: number; isFront: boolean }> = [
@@ -59,6 +60,7 @@ function AnimatedUserCar({
 	shadowTex,
 	theme,
 	onSelectSpace,
+	onArrival,
 }: {
 	slot: Parking3DSlot;
 	bounds: Parking3DLayout['bounds'];
@@ -70,6 +72,7 @@ function AnimatedUserCar({
 	shadowTex: THREE.CanvasTexture;
 	theme: ParkingThemePalette;
 	onSelectSpace?: (space: ParkingSpaceItem, slot3D: Parking3DSlot) => void;
+	onArrival?: (spaceId: number) => void;
 }) {
 	const { invalidate } = useThree();
 	const groupRef = useRef<THREE.Group>(null);
@@ -79,6 +82,7 @@ function AnimatedUserCar({
 	const coneMatRef = useRef<THREE.MeshBasicMaterial>(null);
 	const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
 	const handledMoveSeqRef = useRef<number>(-1);
+	const firedArrivalRef = useRef<boolean>(true);
 
 	const elapsedRef = useRef(ENTRY_DURATION_SEC + SETTLE_BUFFER_SEC);
 	const steerRef = useRef(0);
@@ -168,9 +172,15 @@ function AnimatedUserCar({
 		);
 		if (isFreshMove && !reducedMotion && lastMoveRequest) {
 			handledMoveSeqRef.current = lastMoveRequest.seq;
+			firedArrivalRef.current = false;
 			elapsedRef.current = 0;
 		} else {
 			elapsedRef.current = ENTRY_DURATION_SEC + SETTLE_BUFFER_SEC;
+			if (isFreshMove && reducedMotion && lastMoveRequest) {
+				handledMoveSeqRef.current = lastMoveRequest.seq;
+				firedArrivalRef.current = true;
+				onArrival?.(slot.postId);
+			}
 		}
 		steerRef.current = 0;
 		rollRef.current = 0;
@@ -302,6 +312,11 @@ function AnimatedUserCar({
 					: 0;
 		}
 
+		if (raw >= 1 && !firedArrivalRef.current) {
+			firedArrivalRef.current = true;
+			onArrival?.(slot.postId);
+		}
+
 		if (isAnimating) {
 			invalidate();
 		}
@@ -397,6 +412,7 @@ export default function ParkingCars({
 	lastMoveRequest,
 	theme,
 	onSelectSpace,
+	onArrival,
 }: ParkingCarsProps) {
 	const { invalidate } = useThree();
 	const geoms = useMemo(() => createLowPolyCarGeometries(), []);
@@ -578,6 +594,7 @@ export default function ParkingCars({
 					shadowTex={shadowTex}
 					theme={theme}
 					onSelectSpace={onSelectSpace}
+					onArrival={onArrival}
 				/>
 			))}
 		</group>

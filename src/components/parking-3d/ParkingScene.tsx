@@ -30,6 +30,7 @@ interface ParkingSceneProps {
 	lastMoveRequest?: Parking3DSpaceEvent | null;
 	cameraAction: CameraAction | null;
 	onSelectSpace: (space: ParkingSpaceItem, slot3D: Parking3DSlot) => void;
+	onArrival?: (spaceId: number) => void;
 	onContextLost: () => void;
 	onSceneReady?: (scene: THREE.Scene) => void;
 }
@@ -42,6 +43,7 @@ export default function ParkingScene({
 	lastMoveRequest,
 	cameraAction,
 	onSelectSpace,
+	onArrival,
 	onContextLost,
 	onSceneReady,
 }: ParkingSceneProps) {
@@ -164,6 +166,7 @@ export default function ParkingScene({
 				lastMoveRequest={lastMoveRequest}
 				theme={theme}
 				onSelectSpace={onSelectSpace}
+				onArrival={onArrival}
 			/>
 			<ParkingLabels
 				layout3D={layout3D}
